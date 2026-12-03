@@ -3,10 +3,16 @@ import BrandMark from '../../components/BrandMark.jsx'
 import EyeIcon from '../../components/EyeIcon.jsx'
 import { apiRequest } from '../../lib/api.js'
 
+const demoAccounts = {
+  Murid: { email: 'murid@gameedu.demo', password: 'GameEdu123!' },
+  Guru: { email: 'guru@gameedu.demo', password: 'GameEdu123!' },
+}
+
 export default function AuthPage({ onAuthenticated, initialError = '' }) {
   const [role, setRole] = useState('Murid')
   const [mode, setMode] = useState('login')
   const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [notice, setNotice] = useState(initialError)
   const [noticeType, setNoticeType] = useState(initialError ? 'error' : 'success')
@@ -17,6 +23,7 @@ export default function AuthPage({ onAuthenticated, initialError = '' }) {
     setMode(nextMode)
     setNotice('')
     setShowPassword(false)
+    setPassword('')
   }
 
   function startRegistration(selectedRole) {
@@ -56,6 +63,7 @@ export default function AuthPage({ onAuthenticated, initialError = '' }) {
       })
       if (isRegister) {
         setEmail(user.email)
+        setPassword(body.password)
         setRole(user.role)
         setMode('login')
         setShowPassword(false)
@@ -74,7 +82,16 @@ export default function AuthPage({ onAuthenticated, initialError = '' }) {
 
   function handleForgotPassword() {
     setNoticeType('info')
-    setNotice('Untuk mereset kata sandi, hubungi administrator GameEdu.')
+    setNotice('Reset kata sandi belum tersedia dalam mode pratinjau frontend.')
+  }
+
+  function fillDemoAccount(selectedRole) {
+    const account = demoAccounts[selectedRole]
+    setRole(selectedRole)
+    setEmail(account.email)
+    setPassword(account.password)
+    setNotice('')
+    setShowPassword(false)
   }
 
   return (
@@ -227,6 +244,8 @@ export default function AuthPage({ onAuthenticated, initialError = '' }) {
                   name="password"
                   placeholder={isRegister ? 'Minimal 8 karakter' : 'Masukkan kata sandi'}
                   autoComplete={isRegister ? 'new-password' : 'current-password'}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
                   minLength={8}
                   required
                 />
@@ -290,31 +309,47 @@ export default function AuthPage({ onAuthenticated, initialError = '' }) {
             </button>
 
             {!isRegister && (
-              <div className="registration-shortcuts">
-                <span>Belum punya akun?</span>
-                <div>
-                  <button type="button" onClick={() => startRegistration('Murid')}>
-                    <span className="shortcut-icon student-icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none"><path d="m3 9 9-5 9 5-9 5-9-5Z" /><path d="M7 11.2v4.3c2.8 2.2 7.2 2.2 10 0v-4.3M21 9v6" /></svg>
-                    </span>
-                    <span><strong>Buat akun Murid</strong><small>Daftar untuk mulai belajar</small></span>
-                    <svg className="shortcut-arrow" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5" /></svg>
-                  </button>
-                  <button type="button" onClick={() => startRegistration('Guru')}>
-                    <span className="shortcut-icon teacher-icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z" /><path d="M4 6h11M8 9h8M8 12h5M4 20h16" /></svg>
-                    </span>
-                    <span><strong>Buat akun Guru</strong><small>Daftar untuk mengajar</small></span>
-                    <svg className="shortcut-arrow" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5" /></svg>
-                  </button>
+              <>
+                <div className="demo-login" aria-label="Akun demo">
+                  <span>Coba masuk dengan akun demo</span>
+                  <div>
+                    {['Murid', 'Guru'].map((demoRole) => (
+                      <button
+                        key={demoRole}
+                        className="demo-login-button"
+                        type="button"
+                        onClick={() => fillDemoAccount(demoRole)}
+                      >
+                        Isi akun {demoRole}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+                <div className="registration-shortcuts">
+                  <span>Belum punya akun?</span>
+                  <div>
+                    <button type="button" onClick={() => startRegistration('Murid')}>
+                      <span className="shortcut-icon student-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none"><path d="m3 9 9-5 9 5-9 5-9-5Z" /><path d="M7 11.2v4.3c2.8 2.2 7.2 2.2 10 0v-4.3M21 9v6" /></svg>
+                      </span>
+                      <span><strong>Buat akun Murid</strong><small>Daftar untuk mulai belajar</small></span>
+                      <svg className="shortcut-arrow" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5" /></svg>
+                    </button>
+                    <button type="button" onClick={() => startRegistration('Guru')}>
+                      <span className="shortcut-icon teacher-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z" /><path d="M4 6h11M8 9h8M8 12h5M4 20h16" /></svg>
+                      </span>
+                      <span><strong>Buat akun Guru</strong><small>Daftar untuk mengajar</small></span>
+                      <svg className="shortcut-arrow" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5" /></svg>
+                    </button>
+                  </div>
+                </div>
+              </>
             )}
           </form>
 
           <p className="form-security">
-            <svg viewBox="0 0 18 18" fill="none" aria-hidden="true"><rect x="3.5" y="7.5" width="11" height="8" rx="1.5" /><path d="M6 7.5V5a3 3 0 0 1 6 0v2.5" /></svg>
-            Data akunmu terlindungi dan aman
+            Mode pratinjau: akun dan data demo hanya disimpan di browser ini.
           </p>
         </div>
 

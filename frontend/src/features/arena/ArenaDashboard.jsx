@@ -479,7 +479,7 @@ export default function ArenaDashboard({ user, onLogout, initialRoom = null, onE
         <header className="student-topbar">
           <div className="student-breadcrumb"><span>GameEdu</span><b>/</b><strong>Beranda</strong></div>
           <div className="student-topbar-actions">
-            <span className="student-mode-pill"><i /> Mode Murid</span>
+            <span className="student-mode-pill"><i /> Murid · Pratinjau</span>
             <span className="student-topbar-name">{user.name}</span>
             <button className="student-logout" type="button" onClick={logout} disabled={logoutBusy}>
               {logoutBusy ? 'Keluar...' : 'Keluar'}

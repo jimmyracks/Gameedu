@@ -18,7 +18,7 @@ export default function App() {
       })
       .catch((error) => {
         if (active && error.message !== 'Silakan masuk terlebih dahulu.') {
-          setAuthError('Backend belum tersambung. Pastikan server dijalankan dengan npm run dev.')
+          setAuthError('Data pratinjau tidak dapat dimuat. Coba bersihkan data situs browser lalu muat ulang.')
         }
       })
       .finally(() => {

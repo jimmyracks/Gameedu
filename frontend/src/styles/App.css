@@ -726,6 +726,49 @@
   stroke-linejoin: round;
 }
 
+.demo-login {
+  display: grid;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.demo-login > span {
+  color: #78877e;
+  font-size: 10px;
+  text-align: center;
+}
+
+.demo-login > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.demo-login-button {
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 1px solid #dce8df;
+  border-radius: 8px;
+  color: #286344;
+  background: #f5faf6;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease, transform .16s ease;
+}
+
+.demo-login-button:hover {
+  border-color: #9dc8a9;
+  background: #edf7ef;
+  transform: translateY(-1px);
+}
+
+.demo-login-button:focus-visible {
+  outline: 3px solid rgba(57, 133, 88, .25);
+  outline-offset: 2px;
+}
+
 .registration-shortcuts {
   display: grid;
   gap: 9px;

@@ -12,7 +12,7 @@ dist
 dist-ssr
 *.local
 frontend/dist/
-backend/data/
+.local-data-backup/
 
 # Editor directories and files
 .vscode/*
