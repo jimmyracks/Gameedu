@@ -11,6 +11,16 @@ npm run dev
 
 Open the local URL printed by Vite. Create or sign in to a demo teacher or student account to preview the corresponding screens. Demo accounts, questions, classes, and rooms are stored only in this browser. Clear the browser's site data to reset the preview.
 
+## Source layout
+
+- `frontend/src/features/arena/` contains the student dashboard and shared live-game screen used by students and teachers.
+- `frontend/src/features/teacher/TeacherDashboard.jsx` coordinates the teacher dashboard and its page state.
+- `frontend/src/features/teacher/question-bank/QuestionBank.jsx` contains question-bank listing, filtering, and editing UI.
+- `frontend/src/features/teacher/game-sessions/GameSessions.jsx` contains active-session listing and game-session setup UI.
+- `frontend/src/features/teacher/components/` contains shared teacher UI components.
+- `frontend/src/components/sidebars/` contains the student and teacher navigation sidebars.
+- `frontend/src/lib/api.js` contains the browser-local preview data and API-like actions.
+
 ## Checks
 
 ```sh

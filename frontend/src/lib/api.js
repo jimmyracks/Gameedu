@@ -65,6 +65,11 @@ function nextCode(existingCodes, length = 6) {
   return code
 }
 
+function getPlayerAnswer(player, questionIndex) {
+  return player.answers?.[questionIndex]
+    ?? (player.answerQuestion === questionIndex ? player.answerChoice : null)
+}
+
 function ensureTeacherDemoData(state, user) {
   if (!state.questions.some((question) => question.teacherId === user.id)) {
     state.questions.push(...demoQuestions.map((question, index) => ({
@@ -127,10 +132,12 @@ function toRoomDetails(room, user) {
     finished: room.finished,
     players: room.players.map((player) => ({
       ...player,
-      answered: player.answerQuestion === room.currentQuestion,
+      answered: getPlayerAnswer(player, room.currentQuestion) !== null,
       capturedTiles: room.gameType === 'territory_grid' ? Math.floor(player.score / 100) : null,
     })),
-    yourAnswer: room.players.find((player) => player.id === user.id)?.answerChoice || null,
+    yourAnswer: room.players.some((player) => player.id === user.id)
+      ? getPlayerAnswer(room.players.find((player) => player.id === user.id), room.currentQuestion)
+      : null,
     answerReview: [],
     territory: room.territory
       ? {
@@ -368,6 +375,7 @@ export async function apiRequest(url, options = {}) {
         score: 0,
         answerQuestion: -1,
         answerChoice: null,
+        answers: {},
       })
       if (firstPlayer) room.questionStartedAt = Date.now()
       if (room.territory) {
@@ -379,7 +387,7 @@ export async function apiRequest(url, options = {}) {
     saveState(state)
     return { room: toRoomDetails(room, user) }
   }
-  const roomMatch = url.match(/^\/api\/rooms\/(\d{6})(?:\/(answer|next|claim))?$/)
+  const roomMatch = url.match(/^\/api\/rooms\/(\d{6})(?:\/(answer|next|previous|claim))?$/)
   if (roomMatch) {
     const room = state.rooms.find((item) => item.code === roomMatch[1])
     if (!room) throw new Error('Arena pratinjau tidak ditemukan.')
@@ -388,10 +396,17 @@ export async function apiRequest(url, options = {}) {
     if (action === 'answer' && method === 'POST') {
       const player = room.players.find((item) => item.id === user.id)
       const question = room.questions[room.currentQuestion]
-      if (player && player.answerQuestion !== room.currentQuestion) {
+      if (player && question) {
+        const previousAnswer = getPlayerAnswer(player, room.currentQuestion)
+        const wasCorrect = previousAnswer === question.correctOption
+        const isCorrect = body.answer === question.correctOption
         player.answerQuestion = room.currentQuestion
         player.answerChoice = body.answer
-        if (body.answer === question.correctOption) player.score += 100
+        player.answers = {
+          ...player.answers,
+          [room.currentQuestion]: body.answer,
+        }
+        player.score += (isCorrect ? 100 : 0) - (wasCorrect ? 100 : 0)
       }
     }
     if (action === 'claim' && method === 'POST' && room.territory) {
@@ -410,8 +425,17 @@ export async function apiRequest(url, options = {}) {
         if (room.territory.filledCount === 25) room.finished = true
       }
     }
-    if (action === 'next' && method === 'POST') {
-      if (room.gameType === 'territory_grid' && room.territory) {
+    if ((action === 'next' || action === 'previous') && method === 'POST') {
+      const questionIndex = Number(body.questionIndex)
+      if (Number.isInteger(questionIndex) && questionIndex !== room.currentQuestion) {
+        return { room: toRoomDetails(room, user) }
+      }
+      if (action === 'previous') {
+        if (room.gameType !== 'territory_grid' && room.currentQuestion > 0) {
+          room.currentQuestion -= 1
+          room.questionStartedAt = Date.now()
+        }
+      } else if (room.gameType === 'territory_grid' && room.territory) {
         room.territory.turnIndex += 1
         room.territory.lastTurn = { playerName: 'Guru', skipped: true, correct: false, cell: -1 }
         room.currentQuestion = (room.currentQuestion + 1) % room.questions.length
@@ -420,10 +444,6 @@ export async function apiRequest(url, options = {}) {
       } else {
         room.currentQuestion += 1
         room.questionStartedAt = Date.now()
-        room.players.forEach((player) => {
-          player.answerQuestion = -1
-          player.answerChoice = null
-        })
       }
     }
     saveState(state)

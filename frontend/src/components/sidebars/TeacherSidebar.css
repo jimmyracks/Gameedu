@@ -1,0 +1,162 @@
+.teacher-sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  width: 250px;
+  height: 100vh;
+  flex: 0 0 250px;
+  flex-direction: column;
+  padding: 32px 18px 16px;
+  background: #fff;
+  box-sizing: border-box;
+}
+
+.teacher-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  color: #14213d;
+  text-decoration: none;
+}
+
+.teacher-brand-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 3px;
+  padding: 7px;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #4f76ff, #3858e8);
+  box-shadow: 0 5px 12px rgba(67, 99, 231, .23);
+  box-sizing: border-box;
+}
+
+.teacher-brand-icon i {
+  border-radius: 3px;
+  background: #fff;
+}
+
+.teacher-brand-icon i:nth-child(2),
+.teacher-brand-icon i:nth-child(3) {
+  opacity: .68;
+}
+
+.teacher-brand-wordmark {
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.teacher-nav {
+  display: grid;
+  gap: 7px;
+  margin-top: 37px;
+}
+
+.teacher-nav-item {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 54px;
+  align-items: center;
+  gap: 14px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  color: #52617b;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  transition: background .16s ease, color .16s ease;
+}
+
+.teacher-nav-item:hover {
+  color: #4e61de;
+  background: #f5f6ff;
+}
+
+.teacher-nav-item.is-active {
+  border: 2px solid #e2eaff;
+  color: #3264f5;
+  background: #fff;
+  font-weight: 700;
+}
+
+.teacher-nav-icon {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  place-items: center;
+  color: currentColor;
+}
+
+.teacher-nav-icon svg {
+  width: 21px;
+  height: 21px;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.teacher-nav-count {
+  min-width: 22px;
+  margin-left: auto;
+  padding: 3px 6px;
+  border-radius: 9px;
+  color: #5568e0;
+  background: #fff;
+  font-size: 10px;
+  text-align: center;
+}
+
+@media (max-width: 1100px) {
+  .teacher-sidebar {
+    width: 218px;
+    flex-basis: 218px;
+  }
+}
+
+@media (max-width: 860px) {
+  .teacher-sidebar {
+    position: static;
+    width: auto;
+    height: auto;
+    padding: 12px 18px 9px;
+    border-bottom: 1px solid #e8ecf3;
+  }
+
+  .teacher-brand {
+    padding: 0 2px;
+  }
+
+  .teacher-nav {
+    display: flex;
+    overflow-x: auto;
+    gap: 5px;
+    margin-top: 12px;
+    padding-bottom: 2px;
+    scrollbar-width: thin;
+  }
+
+  .teacher-nav-item {
+    width: auto;
+    min-width: max-content;
+    min-height: 42px;
+    gap: 7px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .teacher-nav-item.is-active {
+    border-width: 1px;
+  }
+}
