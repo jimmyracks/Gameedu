@@ -1013,6 +1013,7 @@ a:focus-visible {
   font-size: 14px;
 }
 
+<<<<<<< HEAD
 .auth-page {
   --auth-green: #1d6544;
   --auth-green-deep: #174b35;
@@ -1635,6 +1636,8 @@ a:focus-visible {
   }
 }
 
+=======
+>>>>>>> origin/main
 .arena-app {
   --arena-bg: #0c0e27;
   --arena-card: #1d214e;
