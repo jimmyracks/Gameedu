@@ -1,33 +1,11 @@
 import { useEffect, useState } from 'react'
 import ArenaDashboard from '../arena/ArenaDashboard.jsx'
+import TeacherSidebar from '../../components/sidebars/TeacherSidebar.jsx'
+import PageHeading from './components/PageHeading.jsx'
+import { QuestionsPage, QuestionForm } from './question-bank/QuestionBank.jsx'
+import { SessionsPage, SessionSetupPage } from './game-sessions/GameSessions.jsx'
 import { apiRequest } from '../../lib/api.js'
 import './TeacherDashboard.css'
-
-const navigation = [
-  { id: 'overview', label: 'Beranda' },
-  { id: 'questions', label: 'Bank soal' },
-  { id: 'sessions', label: 'Sesi game' },
-  { id: 'classes', label: 'Kelas & siswa' },
-  { id: 'reports', label: 'Laporan' },
-  { id: 'settings', label: 'Pengaturan' },
-]
-
-function TeacherNavIcon({ id }) {
-  const iconPaths = {
-    overview: <path d="m3.5 10 8.5-7 8.5 7v10.5h-6v-7h-5v7h-6V10Z" />,
-    questions: <path d="M5 6h14M5 12h14M5 18h14" />,
-    sessions: <><path d="M7.5 8h9a4.5 4.5 0 0 1 4.2 6.1l-.5 1.3a2.5 2.5 0 0 1-3.8 1.1L14 15h-4l-2.4 2.5a2.5 2.5 0 0 1-3.8-1.1l-.5-1.3A4.5 4.5 0 0 1 7.5 8Z" /><path d="M8 10.5v3m-1.5-1.5h3m6-.5h.01M18 13h.01" /></>,
-    classes: <><path d="M16 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20" /><circle cx="9.5" cy="7" r="4" /><path d="M17 11a4 4 0 0 0 0-8m4 17v-1.5a4 4 0 0 0-3-3.87" /></>,
-    reports: <><path d="M4 20V11m5 9V5m5 15v-7m5 7V8M2 20h20" /></>,
-    settings: <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.1 1.8-1.7 2.9-2.1-.6a8 8 0 0 1-1.7 1l-.4 2.2h-3.4l-.4-2.2a8 8 0 0 1-1.7-1l-2.1.6-1.7-2.9 1.1-1.8a7 7 0 0 1 0-2l-1.1-1.8 1.7-2.9 2.1.6a8 8 0 0 1 1.7-1l.4-2.2h3.4l.4 2.2a8 8 0 0 1 1.7 1l2.1-.6 1.7 2.9-1.1 1.8a7 7 0 0 1-.1 2Z" /></>,
-  }
-
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      {iconPaths[id]}
-    </svg>
-  )
-}
 
 const pageTitles = {
   overview: 'Dashboard Guru',
@@ -63,7 +41,6 @@ function writeTeacherHistory(route, replace = false) {
     window.location.href,
   )
 }
-
 async function loadPageData(view) {
   if (view === 'overview') {
     const [questionData, roomData, classData, reportData] = await Promise.all([
@@ -426,35 +403,11 @@ export default function TeacherDashboard({ user, onLogout }) {
 
   return (
     <div className="teacher-dashboard">
-      <aside className="teacher-sidebar">
-        <a className="teacher-brand" href="#dashboard" onClick={(event) => {
-          event.preventDefault()
-          navigateToView('overview')
-        }}>
-          <span className="teacher-brand-icon" aria-hidden="true">
-            <i /><i /><i /><i />
-          </span>
-          <span className="teacher-brand-wordmark">GameEdu</span>
-        </a>
-        <nav className="teacher-nav" aria-label="Navigasi guru">
-          {navigation.map((item) => (
-            <button
-              className={`teacher-nav-item${selectedNavigation === item.id ? ' is-active' : ''}`}
-              key={item.id}
-              type="button"
-              onClick={() => {
-                navigateToView(item.id)
-              }}
-            >
-              <span className="teacher-nav-icon"><TeacherNavIcon id={item.id} /></span>
-              <span>{item.label}</span>
-              {item.id === 'questions' && questionSummary.total > 0 && (
-                <span className="teacher-nav-count">{questionSummary.total}</span>
-              )}
-            </button>
-          ))}
-        </nav>
-      </aside>
+      <TeacherSidebar
+        selectedItem={selectedNavigation}
+        questionCount={questionSummary.total}
+        onNavigate={navigateToView}
+      />
 
       <div className="teacher-content">
         <header className="teacher-topbar">
@@ -538,19 +491,6 @@ export default function TeacherDashboard({ user, onLogout }) {
           {!questionFormOpen && !pageLoading && activeView === 'settings' && <SettingsPage user={user} />}
         </main>
       </div>
-    </div>
-  )
-}
-
-function PageHeading({ eyebrow, title, description, children }) {
-  return (
-    <div className="teacher-page-heading">
-      <div>
-        <span className="teacher-eyebrow">{eyebrow}</span>
-        <h1>{title}</h1>
-        <p>{description}</p>
-      </div>
-      {children && <div className="teacher-heading-action">{children}</div>}
     </div>
   )
 }
@@ -767,133 +707,6 @@ function StatCard({ label, value, detail, icon, tone }) {
   )
 }
 
-function QuestionsPage({ questions, onAdd, onEdit, onDelete }) {
-  const [search, setSearch] = useState('')
-  const [subjectFilter, setSubjectFilter] = useState('')
-  const [chapterFilter, setChapterFilter] = useState('')
-  const [difficultyFilter, setDifficultyFilter] = useState('')
-  const [bloomFilter, setBloomFilter] = useState('')
-  const subjects = [...new Set(questions.map((question) => question.subject))].sort()
-  const chapters = [...new Set(questions.map((question) => question.chapter))].sort()
-  const filteredQuestions = questions.filter((question) => {
-    const searchValue = search.trim().toLocaleLowerCase()
-    return (!searchValue || question.prompt.toLocaleLowerCase().includes(searchValue))
-      && (!subjectFilter || question.subject === subjectFilter)
-      && (!chapterFilter || question.chapter === chapterFilter)
-      && (!difficultyFilter || question.difficulty === difficultyFilter)
-      && (!bloomFilter || question.bloomLevel === bloomFilter)
-  })
-
-  return (
-    <>
-      <PageHeading
-        eyebrow="MATERI PEMBELAJARAN"
-        title="Bank Soal"
-        description="Susun dan kelola soal yang akan digunakan untuk aktivitas belajar."
-      >
-        <button className="teacher-primary-button" type="button" onClick={onAdd}><span>＋</span> Tambah soal</button>
-      </PageHeading>
-      <section className="teacher-panel">
-        <div className="teacher-panel-heading">
-          <div><h2>Semua soal</h2><p>{filteredQuestions.length} dari {questions.length} soal</p></div>
-          <span className="teacher-filter-label">Filter bank soal</span>
-        </div>
-        <div className="teacher-question-filters">
-          <label className="teacher-question-search" htmlFor="teacher-question-search">
-            <span aria-hidden="true">⌕</span>
-            <input id="teacher-question-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari isi pertanyaan..." />
-          </label>
-          <label><span className="sr-only">Mata pelajaran</span><select value={subjectFilter} onChange={(event) => setSubjectFilter(event.target.value)}><option value="">Semua mapel</option>{subjects.map((subject) => <option key={subject}>{subject}</option>)}</select></label>
-          <label><span className="sr-only">Bab</span><select value={chapterFilter} onChange={(event) => setChapterFilter(event.target.value)}><option value="">Semua bab</option>{chapters.map((chapter) => <option key={chapter}>{chapter}</option>)}</select></label>
-          <label><span className="sr-only">Kesulitan</span><select value={difficultyFilter} onChange={(event) => setDifficultyFilter(event.target.value)}><option value="">Semua tingkat</option><option>Mudah</option><option>Sedang</option><option>Sulit</option></select></label>
-          <label><span className="sr-only">Level kognitif</span><select value={bloomFilter} onChange={(event) => setBloomFilter(event.target.value)}><option value="">Semua level</option>{['C1', 'C2', 'C3', 'C4', 'C5', 'C6'].map((level) => <option key={level}>{level}</option>)}</select></label>
-        </div>
-        {questions.length === 0 ? (
-          <div className="teacher-empty-state">
-            <span className="teacher-empty-icon">▦</span>
-            <h3>Belum ada soal</h3>
-            <p>Tambahkan soal pilihan ganda pertama untuk mulai membangun bank soalmu.</p>
-            <button className="teacher-primary-button" type="button" onClick={onAdd}><span>＋</span> Tambah soal</button>
-          </div>
-        ) : filteredQuestions.length === 0 ? (
-          <div className="teacher-empty-state compact">
-            <h3>Tidak ada soal yang cocok</h3>
-            <p>Coba ubah kata pencarian atau filter yang dipilih.</p>
-            <button type="button" className="teacher-outline-button" onClick={() => {
-              setSearch('')
-              setSubjectFilter('')
-              setChapterFilter('')
-              setDifficultyFilter('')
-              setBloomFilter('')
-            }}>Hapus filter</button>
-          </div>
-        ) : (
-          <div className="teacher-question-list">
-            {filteredQuestions.map((question, index) => (
-              <article className="teacher-question-card" key={question.id}>
-                <span className="teacher-question-number">{String(index + 1).padStart(2, '0')}</span>
-                <div className="teacher-question-copy">
-                  <div className="teacher-question-tags">
-                    <span>{question.subject}</span><span>{question.chapter}</span><span>{question.bloomLevel}</span><span>{question.difficulty}</span>
-                  </div>
-                  <h3>{question.prompt}</h3>
-                  <p>{question.options.map((option) => `${option.id}. ${option.text}`).join('  ·  ')}</p>
-                  <small>{question.durationSeconds} detik <span>·</span> Jawaban benar: {question.correctOption} <span>·</span> {question.reviewStatus}</small>
-                </div>
-                <div className="teacher-question-actions">
-                  <button type="button" onClick={() => onEdit(question)}>Edit</button>
-                  <button className="danger" type="button" onClick={() => onDelete(question)}>Hapus</button>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
-    </>
-  )
-}
-
-function SessionsPage({ rooms, onCreate, onOpen }) {
-  return (
-    <>
-      <PageHeading
-        eyebrow="BELAJAR BERSAMA"
-        title="Sesi Game"
-        description="Buat arena baru dan bagikan kode sesi kepada murid di kelas."
-      >
-        <button className="teacher-primary-button" type="button" onClick={onCreate}><span>＋</span> Buat sesi game</button>
-      </PageHeading>
-      <section className="teacher-panel">
-        <div className="teacher-panel-heading">
-          <div><h2>Sesi yang sedang berlangsung</h2><p>Buka kembali arena aktif untuk melanjutkan permainan.</p></div>
-          <span className="teacher-session-count"><i /> {rooms.length} aktif</span>
-        </div>
-        {rooms.length === 0 ? (
-          <div className="teacher-empty-state">
-            <span className="teacher-empty-icon">◉</span>
-            <h3>Belum ada sesi aktif</h3>
-            <p>Mulai sesi game, lalu bagikan kode enam digit ke muridmu.</p>
-            <button className="teacher-primary-button" type="button" onClick={onCreate}><span>＋</span> Buat sesi pertama</button>
-          </div>
-        ) : (
-          <div className="teacher-session-list">
-            {rooms.map((room) => (
-              <article className="teacher-session-card" key={room.code}>
-                  <span className="teacher-session-game">{room.gameType === 'territory_grid' ? 'TG' : 'SC'}</span>
-                  <div><strong>{room.title}</strong><small>{room.playerCount} murid sudah bergabung <span>·</span> {room.gameType === 'territory_grid'
-                    ? `Petak ${room.boardProgress}/25`
-                    : `Soal ${Math.min(room.currentQuestion + 1, room.questionCount)} dari ${room.questionCount}`}</small></div>
-                <span className="teacher-session-code">Kode <b>{room.code}</b></span>
-                <button className="teacher-outline-button" type="button" onClick={() => onOpen(room.code)}>Buka sesi</button>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
-    </>
-  )
-}
-
 function ClassesPage({ classes, className, setClassName, saving, onCreate }) {
   return (
     <>
@@ -1043,239 +856,5 @@ function SettingsPage({ user }) {
         <p className="teacher-settings-note">Pengubahan profil belum tersedia. Informasi ini berasal dari data pendaftaran akun.</p>
       </section>
     </>
-  )
-}
-
-function SessionSetupPage({ questions, selectedGame, onSelectGame, onCreate, onAddQuestion, onCancel }) {
-  const approvedQuestions = questions.filter((question) => question.reviewStatus === 'Disetujui')
-  const subjects = [...new Set(approvedQuestions.map((question) => question.subject))]
-  const [selectedSubject, setSelectedSubject] = useState(subjects[0] || 'Matematika')
-  const [selectedChapter, setSelectedChapter] = useState('')
-  const chapters = [...new Set(
-    approvedQuestions
-      .filter((question) => question.subject === selectedSubject)
-      .map((question) => question.chapter),
-  )]
-  const matchingQuestions = approvedQuestions.filter((question) => (
-    question.subject === selectedSubject
-    && (!selectedChapter || question.chapter === selectedChapter)
-  ))
-  const questionLimit = approvedQuestions.length ? matchingQuestions.length : 3
-  const [questionCount, setQuestionCount] = useState(Math.min(3, questionLimit))
-  const numericQuestionCount = questionCount === '' ? 0 : Number(questionCount)
-  const selectedQuestionCount = Number.isInteger(numericQuestionCount) && numericQuestionCount > 0
-    ? Math.min(numericQuestionCount, questionLimit)
-    : 0
-  const isTerritoryGrid = selectedGame === 'territory_grid'
-
-  function createConfiguredSession() {
-    onCreate({
-      subject: selectedSubject,
-      chapter: selectedChapter,
-      questionCount: selectedQuestionCount,
-    })
-  }
-
-  return (
-    <>
-      <button className="teacher-back-link" type="button" onClick={onCancel}>← Kembali ke sesi game</button>
-      <PageHeading
-        eyebrow="SIAPKAN PERMAINAN"
-        title="Buat sesi game"
-        description="Pilih materi dan mode bermain, lalu bagikan kode sesi kepada murid."
-      />
-      <div className="teacher-setup-layout">
-        <section className="teacher-setup-main">
-          <div className="teacher-setup-step">
-            <div className="teacher-setup-step-title"><span>1</span><div><h2>Atur materi & jumlah soal</h2><p>Pilih soal yang sudah disetujui dari bank soalmu.</p></div></div>
-            <div className="teacher-setup-fields">
-              <label>
-                <small>Mapel</small>
-                <select
-                  value={selectedSubject}
-                  onChange={(event) => {
-                    setSelectedSubject(event.target.value)
-                    setSelectedChapter('')
-                  }}
-                >
-                  {(subjects.length ? subjects : ['Matematika']).map((subject) => (
-                    <option key={subject} value={subject}>{subject}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <small>Bab / materi</small>
-                <select value={selectedChapter} onChange={(event) => setSelectedChapter(event.target.value)}>
-                  <option value="">{approvedQuestions.length ? 'Semua bab' : 'Soal bawaan Speed Clash'}</option>
-                  {chapters.map((chapter) => <option key={chapter} value={chapter}>{chapter}</option>)}
-                </select>
-              </label>
-              <label>
-                <small>Jumlah soal</small>
-                <input
-                  aria-label="Jumlah soal"
-                  type="number"
-                  min="1"
-                  max={questionLimit}
-                  value={selectedQuestionCount || ''}
-                  disabled={!questionLimit}
-                  onChange={(event) => setQuestionCount(event.target.value)}
-                />
-              </label>
-            </div>
-            <div className="teacher-setup-question-tools">
-              <p className="teacher-setup-question-help">
-                {approvedQuestions.length
-                  ? `${matchingQuestions.length} soal tersedia untuk pilihan materi ini.`
-                  : 'Belum ada soal disetujui; kamu bisa buat soal sendiri atau pakai soal bawaan.'}
-              </p>
-              <button type="button" className="teacher-setup-add-question" onClick={onAddQuestion}>
-                + Buat soal sendiri
-              </button>
-            </div>
-          </div>
-          <div className="teacher-setup-step">
-            <div className="teacher-setup-step-title"><span>2</span><div><h2>Pilih template game</h2><p>Pilih cara belajar yang paling cocok untuk kelasmu.</p></div></div>
-            <div className="teacher-template-grid">
-              <button
-                className={`teacher-template-card${!isTerritoryGrid ? ' selected' : ''}`}
-                type="button"
-                aria-pressed={!isTerritoryGrid}
-                onClick={() => onSelectGame('speed_clash')}
-              >
-                <span className="teacher-template-badge">SIAP DIMAINKAN</span>
-                <span className="teacher-game-icon orange">SC</span>
-                <h3>Speed Clash</h3>
-                <p>Jawab cepat dan kumpulkan poin sebanyak-banyaknya.</p>
-                <small>1–30 murid · Individu</small>
-              </button>
-              <button
-                className={`teacher-template-card${isTerritoryGrid ? ' selected' : ''}`}
-                type="button"
-                aria-pressed={isTerritoryGrid}
-                onClick={() => onSelectGame('territory_grid')}
-              >
-                <span className="teacher-template-badge">SIAP DIMAINKAN</span>
-                <span className="teacher-game-icon blue">TG</span>
-                <h3>Territory Grid</h3>
-                <p>Setiap murid bergiliran memilih petak dan menjawab soal.</p>
-                <small>Individu · Papan 5×5</small>
-              </button>
-            </div>
-          </div>
-          <div className="teacher-setup-step">
-            <div className="teacher-setup-step-title"><span>3</span><div><h2>Mode permainan</h2><p>{isTerritoryGrid ? 'Giliran berpindah setelah murid menjawab atau guru melewati giliran.' : 'Semua murid menjawab setiap soal sebelum guru melanjutkan.'}</p></div></div>
-            <div className="teacher-mode-options">
-              <span className="teacher-mode-option selected">{isTerritoryGrid ? 'Individu · bergiliran' : 'Latihan · semua murid bermain'}</span>
-              {isTerritoryGrid && <span className="teacher-mode-option">Mayoritas petak menang saat papan penuh</span>}
-            </div>
-          </div>
-          <div className="teacher-setup-summary">
-            Siap: {isTerritoryGrid ? 'Territory Grid · papan 5×5' : 'Speed Clash · mode latihan'}
-            <span>·</span> {selectedSubject}
-            <span>·</span> {selectedChapter || (approvedQuestions.length ? 'Semua bab' : 'Soal bawaan')}
-            <span>·</span> {selectedQuestionCount || 'Pilih jumlah'} soal {isTerritoryGrid && 'dipakai bergiliran sampai papan penuh'}
-          </div>
-          <div className="teacher-setup-actions">
-            <button type="button" className="teacher-outline-button" onClick={onCancel}>Batal</button>
-            <button
-              type="button"
-              className="teacher-primary-button"
-              onClick={createConfiguredSession}
-              disabled={!selectedQuestionCount}
-            >
-              Buat sesi game <span>→</span>
-            </button>
-          </div>
-        </section>
-        <aside className="teacher-setup-aside">
-          <span className="teacher-setup-aside-icon">✦</span>
-          <strong>Siap bermain?</strong>
-          <p>Bagikan kode sesi yang muncul kepada murid agar mereka bisa bergabung dari perangkat masing-masing.</p>
-        </aside>
-      </div>
-    </>
-  )
-}
-
-function QuestionForm({ form, isEditing, isSaving, onChange, onOptionChange, onClose, onSubmit, inline = false }) {
-  return (
-    <div className={inline ? 'teacher-question-page' : 'teacher-modal-backdrop'} role={inline ? undefined : 'presentation'} onMouseDown={(event) => {
-      if (!inline && event.target === event.currentTarget && !isSaving) onClose()
-    }}>
-      <section className={`teacher-question-modal${inline ? ' is-inline' : ''}`} role={inline ? undefined : 'dialog'} aria-modal={inline ? undefined : 'true'} aria-labelledby="question-form-title">
-        <button className="teacher-back-link" type="button" onClick={onClose} disabled={isSaving}>← Kembali ke bank soal</button>
-        <header className="teacher-modal-header">
-          <div><span className="teacher-eyebrow">BANK SOAL</span><h2 id="question-form-title">{isEditing ? 'Edit soal' : 'Tambah soal baru'}</h2><p>Lengkapi detail soal untuk kelasmu.</p></div>
-          <button type="button" className="teacher-modal-close" onClick={onClose} aria-label="Tutup form" disabled={isSaving}>×</button>
-        </header>
-        <form onSubmit={onSubmit}>
-          <div className="teacher-form-grid">
-            <label>Mata pelajaran
-              <input
-                value={form.subject}
-                onChange={(event) => onChange((current) => ({ ...current, subject: event.target.value }))}
-                placeholder="Contoh: Matematika"
-                maxLength={80}
-                required
-                list="teacher-subject-suggestions"
-              />
-              <datalist id="teacher-subject-suggestions">
-                <option value="Matematika" />
-                <option value="IPA" />
-                <option value="Bahasa Indonesia" />
-                <option value="Bahasa Inggris" />
-              </datalist>
-            </label>
-            <label>Bab / materi
-              <input value={form.chapter} onChange={(event) => onChange((current) => ({ ...current, chapter: event.target.value }))} placeholder="Contoh: Barisan dan deret" maxLength={120} required />
-            </label>
-            <label>Jenis soal
-              <select value={form.questionType} onChange={(event) => onChange((current) => ({ ...current, questionType: event.target.value }))}>
-                <option>Pilihan ganda</option>
-              </select>
-            </label>
-            <label>Level kognitif
-              <select value={form.bloomLevel} onChange={(event) => onChange((current) => ({ ...current, bloomLevel: event.target.value }))}>
-                <option value="C1">C1 · Mengingat</option><option value="C2">C2 · Memahami</option><option value="C3">C3 · Menerapkan</option><option value="C4">C4 · Menganalisis</option><option value="C5">C5 · Mengevaluasi</option><option value="C6">C6 · Mencipta</option>
-              </select>
-            </label>
-            <label>Tingkat kesulitan
-              <select value={form.difficulty} onChange={(event) => onChange((current) => ({ ...current, difficulty: event.target.value }))}>
-                <option>Mudah</option><option>Sedang</option><option>Sulit</option>
-              </select>
-            </label>
-            <label>Waktu menjawab (detik)
-              <input type="number" min="10" max="120" value={form.durationSeconds} onChange={(event) => onChange((current) => ({ ...current, durationSeconds: event.target.value }))} required />
-            </label>
-          </div>
-          <label className="teacher-form-full">Pertanyaan
-            <textarea value={form.prompt} onChange={(event) => onChange((current) => ({ ...current, prompt: event.target.value }))} placeholder="Tulis pertanyaan dengan jelas..." maxLength={2000} rows={3} required />
-          </label>
-          <fieldset className="teacher-options-fieldset">
-            <legend>Pilihan jawaban <span>Pilih jawaban yang benar</span></legend>
-            <div className="teacher-option-grid">
-              {form.options.map((option, index) => {
-                const id = String.fromCharCode(65 + index)
-                return (
-                  <label className={`teacher-option-input${form.correctOption === id ? ' is-correct' : ''}`} key={id}>
-                    <input type="radio" name="correctOption" value={id} checked={form.correctOption === id} onChange={() => onChange((current) => ({ ...current, correctOption: id }))} aria-label={`Tandai pilihan ${id} sebagai jawaban benar`} />
-                    <span>{id}</span>
-                    <input value={option} onChange={(event) => onOptionChange(index, event.target.value)} placeholder={`Pilihan ${id}`} maxLength={240} required aria-label={`Teks pilihan ${id}`} />
-                  </label>
-                )
-              })}
-            </div>
-          </fieldset>
-          <label className="teacher-form-full">Pembahasan <span className="teacher-optional">(opsional)</span>
-            <textarea value={form.explanation} onChange={(event) => onChange((current) => ({ ...current, explanation: event.target.value }))} placeholder="Tambahkan penjelasan jawaban..." maxLength={1000} rows={2} />
-          </label>
-          <footer className="teacher-modal-actions">
-            <button className="teacher-outline-button" type="button" onClick={onClose} disabled={isSaving}>Batal</button>
-            <button className="teacher-primary-button" type="submit" disabled={isSaving}>{isSaving ? 'Menyimpan...' : isEditing ? 'Simpan perubahan' : 'Simpan soal'}</button>
-          </footer>
-        </form>
-      </section>
-    </div>
   )
 }

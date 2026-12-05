@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react'
 import BrandMark from '../../components/BrandMark.jsx'
+import StudentSidebar from '../../components/sidebars/StudentSidebar.jsx'
+import { studentNavigation } from '../../components/sidebars/studentNavigation.js'
 import { apiRequest } from '../../lib/api.js'
 import './StudentDashboard.css'
+
+const studentPageTitles = Object.fromEntries(
+  studentNavigation.map(({ id, label }) => [id, label]),
+)
 
 function writeStudentHistory(route) {
   const currentState = window.history.state
@@ -14,6 +20,12 @@ function writeStudentHistory(route) {
 }
 
 export default function ArenaDashboard({ user, onLogout, initialRoom = null, onExit }) {
+  const [activeView, setActiveView] = useState(() => {
+    const savedRoute = window.history.state?.asalinkStudent
+    return savedRoute?.userId === user.id && studentPageTitles[savedRoute.view]
+      ? savedRoute.view
+      : 'dashboard'
+  })
   const [rooms, setRooms] = useState([])
   const [progress, setProgress] = useState({ completedSessions: 0, totalPoints: 0, bestScore: 0 })
   const [history, setHistory] = useState([])
@@ -24,6 +36,7 @@ export default function ArenaDashboard({ user, onLogout, initialRoom = null, onE
   const [secondsLeft, setSecondsLeft] = useState(30)
   const [logoutBusy, setLogoutBusy] = useState(false)
   const [joining, setJoining] = useState(false)
+  const [advancingQuestion, setAdvancingQuestion] = useState(false)
   const [selectedTerritoryCell, setSelectedTerritoryCell] = useState(null)
   const activeRoomCode = activeRoom?.code
   const selectedCell = activeRoom?.territory
@@ -40,7 +53,7 @@ export default function ArenaDashboard({ user, onLogout, initialRoom = null, onE
       const currentState = window.history.state
       const baseState = currentState && typeof currentState === 'object' ? currentState : {}
       window.history.replaceState(
-        { ...baseState, asalinkStudent: { home: true, userId: user.id } },
+        { ...baseState, asalinkStudent: { view: 'dashboard', userId: user.id } },
         '',
         window.location.href,
       )
@@ -53,14 +66,20 @@ export default function ArenaDashboard({ user, onLogout, initialRoom = null, onE
     function restoreStudentRoute(event) {
       const route = event.state?.asalinkStudent
       setSelectedTerritoryCell(null)
-      if (route?.userId !== user.id || !route.roomCode) {
+      if (route?.userId !== user.id) {
         setActiveRoom(null)
+        setActiveView('dashboard')
         return
       }
 
-      apiRequest(`/api/rooms/${route.roomCode}`)
-        .then(({ room }) => setActiveRoom(room))
-        .catch((requestError) => setError(requestError.message))
+      setActiveView(studentPageTitles[route.view] ? route.view : 'dashboard')
+      if (route.roomCode) {
+        apiRequest(`/api/rooms/${route.roomCode}`)
+          .then(({ room }) => setActiveRoom(room))
+          .catch((requestError) => setError(requestError.message))
+      } else {
+        setActiveRoom(null)
+      }
     }
 
     window.addEventListener('popstate', restoreStudentRoute)
@@ -158,7 +177,7 @@ export default function ArenaDashboard({ user, onLogout, initialRoom = null, onE
       })
       setRoomCode('')
       if (user.role === 'Murid') {
-        writeStudentHistory({ roomCode: data.room.code, userId: user.id })
+        writeStudentHistory({ roomCode: data.room.code, userId: user.id, view: activeView })
       }
       setActiveRoom(data.room)
     } catch (requestError) {
@@ -166,6 +185,17 @@ export default function ArenaDashboard({ user, onLogout, initialRoom = null, onE
     } finally {
       setJoining(false)
     }
+  }
+
+  function navigateToView(view) {
+    if (!studentPageTitles[view] || view === activeView) return
+    writeStudentHistory({ view, userId: user.id })
+    setActiveView(view)
+    setError('')
+  }
+
+  function scrollToJoinForm() {
+    document.getElementById('student-join')?.scrollIntoView({ behavior: 'smooth' })
   }
 
   async function answerQuestion(answer) {
@@ -204,14 +234,29 @@ export default function ArenaDashboard({ user, onLogout, initialRoom = null, onE
     }
   }
 
-  async function nextQuestion() {
+  async function changeQuestion(action) {
+    if (advancingQuestion) return
     setError('')
+    setAdvancingQuestion(true)
     try {
-      const data = await apiRequest(`/api/rooms/${activeRoom.code}/next`, { method: 'POST' })
+      const data = await apiRequest(`/api/rooms/${activeRoom.code}/${action}`, {
+        method: 'POST',
+        body: JSON.stringify({ questionIndex: activeRoom.currentQuestion }),
+      })
       setActiveRoom(data.room)
     } catch (requestError) {
       setError(requestError.message)
+    } finally {
+      setAdvancingQuestion(false)
     }
+  }
+
+  function nextQuestion() {
+    return changeQuestion('next')
+  }
+
+  function previousQuestion() {
+    return changeQuestion('previous')
   }
 
   async function logout() {
@@ -253,6 +298,10 @@ export default function ArenaDashboard({ user, onLogout, initialRoom = null, onE
     const territoryWinners = isTerritoryGrid
       ? activeRoom.players.filter((player) => player.score === highestScore)
       : []
+    const canStudentAdvance = !isHost
+      && !isTerritoryGrid
+      && (secondsLeft === 0
+        || (activeRoom.players.length > 0 && answeredCount === activeRoom.players.length))
 
     return (
       <main className="arena-app game-screen">
@@ -356,7 +405,7 @@ export default function ArenaDashboard({ user, onLogout, initialRoom = null, onE
                   <h1>{activeRoom.question?.prompt}</h1>
                   {isHost && <p className="host-hint">Tampilkan pertanyaan ini di layar kelasmu.</p>}
                   {!isHost && activeRoom.yourAnswer && (
-                    <p className="answer-confirmation">Jawabanmu sudah terkirim. Tunggu soal berikutnya!</p>
+                    <p className="answer-confirmation">Jawabanmu tersimpan. Pilih jawaban lain jika ingin mengubahnya.</p>
                   )}
                   {!isHost && !activeRoom.yourAnswer && secondsLeft === 0 && (
                     <p className="answer-confirmation">Waktu menjawab habis. Tunggu soal berikutnya.</p>
@@ -368,7 +417,7 @@ export default function ArenaDashboard({ user, onLogout, initialRoom = null, onE
                       className={`answer-option answer-color-${index}${activeRoom.yourAnswer === option.id ? ' answer-selected' : ''}`}
                       key={option.id}
                       type="button"
-                      disabled={isHost || Boolean(activeRoom.yourAnswer) || secondsLeft === 0}
+                      disabled={isHost || secondsLeft === 0}
                       onClick={() => answerQuestion(option.id)}
                     >
                       <span>{option.id.toUpperCase()}</span>
@@ -383,17 +432,41 @@ export default function ArenaDashboard({ user, onLogout, initialRoom = null, onE
               <button className="arena-secondary-button" type="button" onClick={returnToDashboard}>
                 {onExit ? 'Kembali ke dashboard guru' : 'Kembali ke beranda'}
               </button>
-              {isHost && !activeRoom.finished && (
+              {(isHost || canStudentAdvance) && !activeRoom.finished && (
+                <>
+                  {!isTerritoryGrid && activeRoom.currentQuestion > 0 && (
+                    <button
+                      className="arena-secondary-button"
+                      type="button"
+                      onClick={previousQuestion}
+                      disabled={advancingQuestion}
+                    >
+                      ← Soal sebelumnya
+                    </button>
+                  )}
+                  <button
+                    className="arena-primary-button"
+                    type="button"
+                    onClick={nextQuestion}
+                    disabled={advancingQuestion || (isHost && isTerritoryGrid && !territory?.turnCount)}
+                  >
+                    {isTerritoryGrid
+                      ? 'Lewati giliran'
+                      : activeRoom.currentQuestion + 1 === activeRoom.questionCount
+                        ? isHost ? 'Akhiri permainan' : 'Selesaikan permainan'
+                        : 'Soal berikutnya'}
+                    <span aria-hidden="true">→</span>
+                  </button>
+                </>
+              )}
+              {!isHost && !isTerritoryGrid && activeRoom.currentQuestion > 0 && !canStudentAdvance && !activeRoom.finished && (
                 <button
-                  className="arena-primary-button"
+                  className="arena-secondary-button"
                   type="button"
-                  onClick={nextQuestion}
-                  disabled={isTerritoryGrid && !territory?.turnCount}
+                  onClick={previousQuestion}
+                  disabled={advancingQuestion}
                 >
-                  {isTerritoryGrid
-                    ? 'Lewati giliran'
-                    : activeRoom.currentQuestion + 1 === activeRoom.questionCount ? 'Akhiri permainan' : 'Soal berikutnya'}
-                  <span aria-hidden="true">→</span>
+                  ← Soal sebelumnya
                 </button>
               )}
             </div>
@@ -436,51 +509,225 @@ export default function ArenaDashboard({ user, onLogout, initialRoom = null, onE
 
   const openRooms = rooms
   const joinedRoom = openRooms.find((room) => room.joined)
+  const completedSessions = Math.max(progress.completedSessions, history.length)
+  const totalPoints = Math.max(
+    progress.totalPoints,
+    history.reduce((total, item) => total + (Number(item.score) || 0), 0),
+  )
+  const bestScore = Math.max(
+    progress.bestScore,
+    ...history.map((item) => Number(item.score) || 0),
+  )
+  const nextSessionGoal = (Math.floor(completedSessions / 3) + 1) * 3
+  const sessionGoalProgress = ((completedSessions % 3) / 3) * 100
   const progressCards = [
-    { icon: '✓', label: 'Sesi selesai', value: progress.completedSessions, detail: 'arena yang kamu tuntaskan' },
-    { icon: '★', label: 'Total poin', value: progress.totalPoints, detail: 'poin dari semua permainan' },
-    { icon: '↗', label: 'Skor terbaik', value: progress.bestScore, detail: 'poin dalam satu arena' },
+    { icon: '🎮', label: 'Total game', value: 2, detail: 'game tersedia', color: 'purple' },
+    { icon: '🏆', label: 'Game selesai', value: completedSessions, detail: 'arena dituntaskan', color: 'blue' },
+    { icon: '📈', label: 'Progress', value: `${Math.round(sessionGoalProgress)}%`, detail: 'menuju target belajar', color: 'green' },
+    { icon: '⭐', label: 'Skor tertinggi', value: bestScore.toLocaleString('id-ID'), detail: `${totalPoints.toLocaleString('id-ID')} total poin`, color: 'orange' },
   ]
-  const nextSessionGoal = (Math.floor(progress.completedSessions / 3) + 1) * 3
-  const sessionGoalProgress = ((progress.completedSessions % 3) / 3) * 100
+  const recentActivities = [...history]
+    .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime())
+    .slice(0, 3)
   const achievements = [
-    { title: 'Mulai Berpetualang', detail: 'Selesaikan arena pertamamu', unlocked: progress.completedSessions >= 1 },
-    { title: 'Murid Tekun', detail: 'Selesaikan 5 arena', unlocked: progress.completedSessions >= 5 },
-    { title: 'Pengumpul Poin', detail: 'Kumpulkan 1.000 poin', unlocked: progress.totalPoints >= 1000 },
+    { title: 'Mulai Berpetualang', detail: 'Selesaikan arena pertamamu', unlocked: completedSessions >= 1 },
+    { title: 'Murid Tekun', detail: 'Selesaikan 5 arena', unlocked: completedSessions >= 5 },
+    { title: 'Pengumpul Poin', detail: 'Kumpulkan 1.000 poin', unlocked: totalPoints >= 1000 },
   ]
+  const gameCards = (
+    <div className="student-game-cards">
+      <article className="student-game-card">
+        <div className="student-game-art is-math" aria-hidden="true">
+          <span>+</span><span>−</span><span>×</span><span>÷</span>
+        </div>
+        <div className="student-game-card-copy">
+          <h3>Speed Clash</h3>
+          <p>Kuis cepat dari guru. Jawab soal dan kumpulkan poin!</p>
+          <button type="button" onClick={scrollToJoinForm}><span aria-hidden="true">▶</span> Mainkan</button>
+        </div>
+      </article>
+      <article className="student-game-card">
+        <div className="student-game-art is-territory" aria-hidden="true">
+          <span /><span /><span /><span /><span /><span /><span /><span /><span />
+        </div>
+        <div className="student-game-card-copy">
+          <h3>Territory Grid</h3>
+          <p>Rebut petak di papan 5×5 sambil menjawab soal.</p>
+          <button type="button" onClick={scrollToJoinForm}><span aria-hidden="true">▶</span> Mainkan</button>
+        </div>
+      </article>
+    </div>
+  )
+  const joinForm = (
+    <form className="join-arena-form" id="student-join" onSubmit={joinArena}>
+      <div className="join-arena-heading">
+        <label htmlFor="room-code">Gabung ke arena</label>
+        <span>6 DIGIT</span>
+      </div>
+      <p>Masukkan kode enam digit dari guru untuk bergabung ke Speed Clash atau Territory Grid.</p>
+      <div>
+        <input
+          id="room-code"
+          inputMode="numeric"
+          maxLength={6}
+          pattern="[0-9]{6}"
+          placeholder="Masukkan 6 digit kode"
+          value={roomCode}
+          onChange={(event) => setRoomCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+          required
+        />
+        <button className="game-launch-button" type="submit" disabled={roomCode.length !== 6 || joining}>
+          {joining ? 'Menghubungkan...' : 'Gabung'}
+          {!joining && <span aria-hidden="true">→</span>}
+        </button>
+      </div>
+    </form>
+  )
+  const availableArenas = (
+    <section className="room-history student-available-rooms">
+      <div className="history-heading"><span>Arena tersedia untukmu</span><span>{openRooms.length}</span></div>
+      {openRooms.length === 0 ? (
+        <div className="student-empty-arenas">
+          <span aria-hidden="true">◉</span>
+          <strong>Belum ada arena aktif</strong>
+          <p>Saat guru membuat sesi, arenanya akan muncul di sini. Kamu juga bisa langsung memakai kode dari guru.</p>
+        </div>
+      ) : (
+        <div className="room-list">
+          {openRooms.map((room) => (
+            <article className="room-list-item" key={room.code}>
+              <div className="room-list-info">
+                <strong>{room.title}</strong>
+                <span>{room.subject || 'Matematika'} · {room.chapter || 'Bab 3'}</span>
+                <small>Guru: {room.hostName} · {room.playerCount} murid · {room.gameType === 'territory_grid'
+                  ? `Petak ${room.boardProgress}/25`
+                  : `Soal ${Math.min(room.currentQuestion + 1, room.questionCount)}/${room.questionCount}`}</small>
+              </div>
+              <div className="room-list-actions">
+                <span className="room-code-mini">{room.code}</span>
+                <button type="button" disabled={joining} onClick={() => joinArenaWithCode(room.code)}>
+                  {joining ? 'Menghubungkan...' : room.joined ? 'Lanjutkan' : 'Gabung'}
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+  const progressPanel = (
+    <section className="student-progress-panel">
+      <h2><span aria-hidden="true">🏆</span> Progress Belajar</h2>
+      <div className="student-progress-summary">
+        <div
+          className="student-progress-ring"
+          role="progressbar"
+          aria-label="Progres menuju target sesi"
+          aria-valuenow={sessionGoalProgress}
+          aria-valuemin="0"
+          aria-valuemax="100"
+          style={{ '--progress-value': `${sessionGoalProgress}%` }}
+        >
+          <strong>{Math.round(sessionGoalProgress)}%</strong>
+        </div>
+        <p>Kamu sudah menyelesaikan <strong>{completedSessions}</strong> arena. Target berikutnya {nextSessionGoal} sesi!</p>
+      </div>
+      <div className="student-progress-track"><span style={{ width: `${sessionGoalProgress}%` }} /></div>
+      <small>{completedSessions % 3} dari 3 sesi menuju target berikutnya</small>
+    </section>
+  )
+  const activityPanel = (
+    <section className="student-activity-panel" id="student-activity">
+      <h2><span aria-hidden="true">◷</span> Aktivitas terbaru</h2>
+      {recentActivities.length === 0 ? (
+        <div className="student-activity-empty">
+          <p>Aktivitas permainanmu akan muncul di sini setelah kamu menyelesaikan arena.</p>
+        </div>
+      ) : (
+        <ol className="student-activity-list">
+          {recentActivities.map((item) => (
+            <li key={item.code}>
+              <span className="student-activity-dot" aria-hidden="true" />
+              <div>
+                <strong>Menyelesaikan game {item.title}</strong>
+                <small>{item.score} poin · {new Date(`${item.createdAt}Z`).toLocaleDateString('id-ID')}</small>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  )
+  const achievementsPanel = (
+    <section className="student-goal-card" aria-label="Target dan pencapaian">
+      <span className="student-goal-icon" aria-hidden="true">🎯</span>
+      <div className="student-goal-copy">
+        <strong>Target berikutnya: selesaikan {nextSessionGoal} arena</strong>
+        <small>{completedSessions % 3} dari 3 sesi menuju target</small>
+        <div className="student-goal-progress" role="progressbar" aria-label="Progres target sesi" aria-valuenow={sessionGoalProgress} aria-valuemin="0" aria-valuemax="100">
+          <span style={{ width: `${sessionGoalProgress}%` }} />
+        </div>
+      </div>
+      <div className="student-achievements">
+        {achievements.map((achievement) => (
+          <div className={`student-achievement${achievement.unlocked ? ' is-unlocked' : ''}`} key={achievement.title}>
+            <span aria-hidden="true">{achievement.unlocked ? '★' : '☆'}</span>
+            <div><strong>{achievement.title}</strong><small>{achievement.detail}</small></div>
+            <span className="student-achievement-status">{achievement.unlocked ? 'Diraih' : 'Belum'}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+  const historyPanel = (
+    <section className="student-history-section">
+      <div className="student-history-heading">
+        <div><span className="arena-eyebrow">PERJALANAN BELAJARMU</span><h2>Riwayat permainan</h2></div>
+        <span>{history.length} sesi terakhir</span>
+      </div>
+      {history.length === 0 ? (
+        <div className="student-history-empty">
+          <span aria-hidden="true">▤</span><strong>Belum ada permainan selesai</strong>
+          <p>Setelah menyelesaikan arena, kamu bisa melihat skor dan pembahasannya di sini.</p>
+        </div>
+      ) : (
+        <div className="student-history-list">
+          {history.map((item) => (
+            <article className="student-history-card" key={item.code}>
+              <div className="student-history-summary">
+                <span className="student-history-game-icon">{item.gameType === 'territory_grid' ? 'TG' : 'SC'}</span>
+                <div><strong>{item.title}</strong><small>{item.subject} · {item.chapter} · Guru {item.hostName}</small><small>{new Date(`${item.createdAt}Z`).toLocaleDateString('id-ID')}</small></div>
+                <strong className="student-history-score">{item.score} poin</strong>
+              </div>
+              <details className="student-history-review">
+                <summary>Lihat pembahasan ({item.answerReview.length} soal)</summary>
+                <AnswerReviewList answers={item.answerReview} gameType={item.gameType} />
+              </details>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  )
 
   return (
     <div className="arena-app student-dashboard">
-      <aside className="student-sidebar">
-        <a className="student-brand" href="#student-home">
-          <BrandMark /> <span>GameEdu</span>
-        </a>
-        <span className="student-nav-label">MENU UTAMA</span>
-        <nav className="student-nav" aria-label="Navigasi murid">
-          <a className="student-nav-link is-active" href="#student-home"><span aria-hidden="true">⌂</span>Beranda</a>
-          <a className="student-nav-link" href="#student-games"><span aria-hidden="true">▦</span>Game pilihan</a>
-          <a className="student-nav-link" href="#student-join"><span aria-hidden="true">↗</span>Gabung arena</a>
-          <a className="student-nav-link" href="#student-rooms"><span aria-hidden="true">◉</span>Arena tersedia</a>
-          <a className="student-nav-link" href="#student-history"><span aria-hidden="true">▤</span>Riwayat</a>
-        </nav>
-        <div className="student-sidebar-bottom">
-          <div className="student-class-card">
-            <span aria-hidden="true">✎</span>
-            <div><small>Kode kelas</small><strong>{user.classCode || 'Belum bergabung'}</strong></div>
-          </div>
-          <div className="student-profile">
-            <span className="student-avatar">{user.name.slice(0, 1).toUpperCase()}</span>
-            <span className="student-profile-info"><strong>{user.name}</strong><small>Murid</small></span>
-          </div>
-        </div>
-      </aside>
+      <StudentSidebar user={user} activeItem={activeView} onNavigate={navigateToView} />
 
       <div className="student-workspace">
         <header className="student-topbar">
-          <div className="student-breadcrumb"><span>GameEdu</span><b>/</b><strong>Beranda</strong></div>
+          <div className="student-breadcrumb"><span>GameEdu</span><b>/</b><strong>{studentPageTitles[activeView]}</strong></div>
           <div className="student-topbar-actions">
             <span className="student-mode-pill"><i /> Murid · Pratinjau</span>
-            <span className="student-topbar-name">{user.name}</span>
+            <button className="student-notification-button" type="button" aria-label="Lihat aktivitas terbaru" onClick={() => navigateToView('dashboard')}>
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" />
+              </svg>
+            </button>
+            <span className="student-topbar-profile">
+              <span className="student-topbar-avatar" aria-hidden="true">{user.name.slice(0, 1).toUpperCase()}</span>
+              <span className="student-topbar-name">{user.name}</span>
+            </span>
             <button className="student-logout" type="button" onClick={logout} disabled={logoutBusy}>
               {logoutBusy ? 'Keluar...' : 'Keluar'}
             </button>
@@ -488,212 +735,156 @@ export default function ArenaDashboard({ user, onLogout, initialRoom = null, onE
         </header>
 
         <main className="student-content">
-          <section className="student-welcome" id="student-home">
-            <div className="student-welcome-copy">
-              <span className="student-eyebrow">RUANG BELAJAR INTERAKTIF</span>
-              <h1>Selamat datang, {user.name.split(' ')[0]}!</h1>
-              <p>Pilih game, ajak teman, dan kumpulkan poin sebanyak-banyaknya.</p>
-              <div className="student-welcome-profile">
-                <span className="student-avatar">{user.name.slice(0, 1).toUpperCase()}</span>
-                <span><strong>{user.name}</strong><small>{user.classCode ? `Kode kelas ${user.classCode}` : 'Belum bergabung kelas'}</small></span>
-              </div>
-              <a className="student-welcome-button" href="#student-join">Gabung permainan <span aria-hidden="true">→</span></a>
-            </div>
-            <div className="student-welcome-art" aria-hidden="true">
-              <span className="student-art-spark">✦</span>
-              <span className="student-art-tile art-tile-one">A</span>
-              <span className="student-art-tile art-tile-two">★</span>
-              <span className="student-art-tile art-tile-three">B</span>
-              <span className="student-art-tile art-tile-four">C</span>
-              <span className="student-art-tile art-tile-five">D</span>
-            </div>
-          </section>
-
           {error && <p className="arena-error dashboard-error" role="alert">{error}</p>}
-          <section className="student-progress-section" aria-label="Progres belajarmu">
-            <div className="student-progress-heading">
-              <div><span className="arena-eyebrow">LANGKAH KECIL, PRESTASI BESAR</span><h2>Progres belajarmu</h2></div>
-              <span>Terus semangat!</span>
-            </div>
-            <div className="student-progress-grid">
-              {progressCards.map((card) => (
-                <article className="student-progress-card" key={card.label}>
-                  <span className="student-progress-icon" aria-hidden="true">{card.icon}</span>
-                  <div><small>{card.label}</small><strong>{card.value.toLocaleString('id-ID')}</strong><span>{card.detail}</span></div>
-                </article>
-              ))}
-            </div>
-            <div className="student-goal-card">
-              <span className="student-goal-icon" aria-hidden="true">🎯</span>
-              <div className="student-goal-copy">
-                <strong>Target berikutnya: selesaikan {nextSessionGoal} arena</strong>
-                <small>{progress.completedSessions % 3} dari 3 sesi menuju target</small>
-                <div className="student-goal-progress" role="progressbar" aria-label="Progres target sesi" aria-valuenow={sessionGoalProgress} aria-valuemin="0" aria-valuemax="100">
-                  <span style={{ width: `${sessionGoalProgress}%` }} />
-                </div>
-              </div>
-              <div className="student-achievements">
-                {achievements.map((achievement) => (
-                  <div className={`student-achievement${achievement.unlocked ? ' is-unlocked' : ''}`} key={achievement.title}>
-                    <span aria-hidden="true">{achievement.unlocked ? '★' : '☆'}</span>
-                    <div><strong>{achievement.title}</strong><small>{achievement.detail}</small></div>
-                    <span className="student-achievement-status">{achievement.unlocked ? 'Diraih' : 'Belum'}</span>
+
+          {activeView === 'dashboard' && (
+            <div className="student-dashboard-layout" id="student-home">
+              <div className="student-dashboard-main-column">
+                <section className="student-welcome">
+                  <div className="student-welcome-copy">
+                    <span className="student-eyebrow">BELAJAR LEBIH SERU SETIAP HARI</span>
+                    <h1>Selamat datang di GameEdu, {user.name.split(' ')[0]}!</h1>
+                    <p>Belajar lebih seru dengan game edukasi yang interaktif dan menyenangkan.</p>
+                    <button className="student-welcome-button" type="button" onClick={() => navigateToView('games')}>
+                      <span aria-hidden="true">▶</span> Mulai sekarang
+                    </button>
                   </div>
-                ))}
-              </div>
-            </div>
-          </section>
+                  <div className="student-welcome-art" aria-hidden="true">
+                    <span className="student-art-spark">✦</span>
+                    <span className="student-art-tile art-tile-one">+</span>
+                    <span className="student-art-tile art-tile-two">🎮</span>
+                    <span className="student-art-tile art-tile-three">💡</span>
+                    <span className="student-art-tile art-tile-four">×</span>
+                    <span className="student-art-tile art-tile-five">★</span>
+                  </div>
+                </section>
 
-          <section className={`student-resume-card${joinedRoom ? ' has-joined-room' : ''}`} aria-label="Lanjutkan belajar">
-            <span className="student-resume-icon" aria-hidden="true">{joinedRoom ? '▶' : '✦'}</span>
-            <div className="student-resume-copy">
-              <span className="student-resume-kicker">{joinedRoom ? 'PERMAINANMU MENUNGGU' : 'SIAP UNTUK MULAI?'}</span>
-              <strong>{joinedRoom ? `Lanjutkan ${joinedRoom.title}` : 'Belum ada arena yang kamu ikuti'}</strong>
-              <p>{joinedRoom
-                ? `${joinedRoom.subject || 'Matematika'} · ${joinedRoom.chapter || 'Bab 3'} · ${joinedRoom.gameType === 'territory_grid'
-                  ? `Petak ${joinedRoom.boardProgress}/25`
-                  : `Soal ${Math.min(joinedRoom.currentQuestion + 1, joinedRoom.questionCount)} dari ${joinedRoom.questionCount}`}`
-                : openRooms.length
-                  ? 'Ada arena aktif yang bisa kamu ikuti. Pilih arena dan mulai bermain bersama teman.'
-                  : 'Masukkan kode dari guru atau tunggu arena baru muncul di daftar.'}</p>
-            </div>
-            <button
-              className="student-resume-button"
-              type="button"
-              onClick={() => joinedRoom
-                ? joinArenaWithCode(joinedRoom.code)
-                : document.getElementById(openRooms.length ? 'student-rooms' : 'student-join')?.scrollIntoView({ behavior: 'smooth' })}
-              disabled={joining}
-            >
-              {joining ? 'Menghubungkan...' : joinedRoom ? 'Lanjutkan' : openRooms.length ? 'Lihat arena' : 'Gabung arena'}
-              {!joining && <span aria-hidden="true">→</span>}
-            </button>
-          </section>
+                <section className="student-progress-grid student-stat-grid" aria-label="Ringkasan belajarmu">
+                  {progressCards.map((card) => (
+                    <article className={`student-progress-card student-stat-card is-${card.color}`} key={card.label}>
+                      <span className="student-progress-icon" aria-hidden="true">{card.icon}</span>
+                      <div><small>{card.label}</small><strong>{card.value}</strong><span>{card.detail}</span></div>
+                    </article>
+                  ))}
+                </section>
 
-          <div className="arena-dashboard-grid student-dashboard-grid">
-            <section className="games-section" id="student-games">
-              <div className="section-heading">
-                <div><span className="arena-eyebrow">PILIH PERMAINAN</span><h2>Game siap dimainkan</h2></div>
-                <span className="games-count">2 game tersedia</span>
-              </div>
-              <article className="game-list-card">
-                <div className="game-icon speed-icon" aria-hidden="true">SC</div>
-                <div className="game-list-info">
-                  <strong>Speed Clash</strong>
-                  <span>Kuis cepat · Mode individu · Soal dari guru</span>
-                </div>
-                <a className="student-game-hint" href="#student-join">Masukkan kode arena</a>
-              </article>
-              <article className="game-list-card">
-                <div className="game-icon territory-icon" aria-hidden="true">TG</div>
-                <div className="game-list-info">
-                  <strong>Territory Grid</strong>
-                  <span>Individu · Bergiliran merebut petak di papan 5×5</span>
-                </div>
-                <a className="student-game-hint" href="#student-rooms">Cari arena</a>
-              </article>
-
-              <form className="join-arena-form" id="student-join" onSubmit={joinArena}>
-                <div className="join-arena-heading">
-                  <label htmlFor="room-code">Gabung ke arena</label>
-                  <span>6 DIGIT</span>
-                </div>
-                <p>Masukkan kode enam digit dari guru untuk bergabung ke Speed Clash atau Territory Grid.</p>
-                <div>
-                  <input
-                    id="room-code"
-                    inputMode="numeric"
-                    maxLength={6}
-                    pattern="[0-9]{6}"
-                    placeholder="Masukkan 6 digit kode"
-                    value={roomCode}
-                    onChange={(event) => setRoomCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
-                    required
-                  />
-                  <button className="game-launch-button" type="submit" disabled={roomCode.length !== 6 || joining}>
-                    {joining ? 'Menghubungkan...' : 'Gabung'}
+                <section className={`student-resume-card${joinedRoom ? ' has-joined-room' : ''}`} aria-label="Lanjutkan belajar">
+                  <span className="student-resume-icon" aria-hidden="true">{joinedRoom ? '▶' : '✦'}</span>
+                  <div className="student-resume-copy">
+                    <span className="student-resume-kicker">{joinedRoom ? 'PERMAINANMU MENUNGGU' : 'SIAP UNTUK MULAI?'}</span>
+                    <strong>{joinedRoom ? `Lanjutkan ${joinedRoom.title}` : 'Belum ada arena yang kamu ikuti'}</strong>
+                    <p>{joinedRoom
+                      ? `${joinedRoom.subject || 'Matematika'} · ${joinedRoom.chapter || 'Bab 3'} · ${joinedRoom.gameType === 'territory_grid'
+                        ? `Petak ${joinedRoom.boardProgress}/25`
+                        : `Soal ${Math.min(joinedRoom.currentQuestion + 1, joinedRoom.questionCount)} dari ${joinedRoom.questionCount}`}`
+                      : openRooms.length
+                        ? 'Ada arena aktif yang bisa kamu ikuti. Pilih arena dan mulai bermain bersama teman.'
+                        : 'Masukkan kode dari guru atau tunggu arena baru muncul di daftar.'}</p>
+                  </div>
+                  <button
+                    className="student-resume-button"
+                    type="button"
+                    onClick={() => joinedRoom
+                      ? joinArenaWithCode(joinedRoom.code)
+                      : navigateToView(openRooms.length ? 'arenas' : 'games')}
+                    disabled={joining}
+                  >
+                    {joining ? 'Menghubungkan...' : joinedRoom ? 'Lanjutkan' : openRooms.length ? 'Lihat arena' : 'Gabung arena'}
                     {!joining && <span aria-hidden="true">→</span>}
                   </button>
-                </div>
-              </form>
-            </section>
-
-            <aside className="rooms-sidebar">
-              <section className="active-room-card">
-                <div className="active-room-top"><span>SIAP BERMAIN?</span><span className="active-indicator" /></div>
-                <strong>Ayo mulai bermain!</strong>
-                <p>Minta kode arena dari guru untuk bergabung dengan teman sekelasmu.</p>
-                <a className="student-join-link" href="#student-join">Masukkan kode <span aria-hidden="true">→</span></a>
-              </section>
-              <section className="room-history" id="student-rooms">
-                <div className="history-heading"><span>Arena tersedia untukmu</span><span>{openRooms.length}</span></div>
-                {openRooms.length === 0 ? (
-                  <div className="student-empty-arenas">
-                    <span aria-hidden="true">◉</span>
-                    <strong>Belum ada arena aktif</strong>
-                    <p>Saat guru membuat sesi, arenanya akan muncul di sini. Kamu juga bisa langsung memakai kode dari guru.</p>
-                    <a href="#student-join">Masukkan kode arena <span aria-hidden="true">→</span></a>
-                  </div>
-                ) : (
-                  <div className="room-list">
-                    {openRooms.map((room) => (
-                      <article className="room-list-item" key={room.code}>
-                        <div className="room-list-info">
-                          <strong>{room.title}</strong>
-                          <span>{room.subject || 'Matematika'} · {room.chapter || 'Bab 3'}</span>
-                          <small>Guru: {room.hostName} · {room.playerCount} murid · {room.gameType === 'territory_grid'
-                            ? `Petak ${room.boardProgress}/25`
-                            : `Soal ${Math.min(room.currentQuestion + 1, room.questionCount)}/${room.questionCount}`}</small>
-                        </div>
-                        <div className="room-list-actions">
-                          <span className="room-code-mini">{room.code}</span>
-                          <button type="button" disabled={joining} onClick={() => joinArenaWithCode(room.code)}>
-                            {joining ? 'Menghubungkan...' : room.joined ? 'Lanjutkan' : 'Gabung'}
-                          </button>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                )}
-              </section>
-            </aside>
-          </div>
-
-          <section className="student-history-section" id="student-history">
-            <div className="student-history-heading">
-              <div><span className="arena-eyebrow">PERJALANAN BELAJARMU</span><h2>Riwayat permainan</h2></div>
-              <span>{history.length} sesi terakhir</span>
-            </div>
-            {history.length === 0 ? (
-              <div className="student-history-empty">
-                <span aria-hidden="true">▤</span><strong>Belum ada permainan selesai</strong>
-                <p>Setelah menyelesaikan arena, kamu bisa melihat skor dan pembahasannya di sini.</p>
+                </section>
+                <section className="student-dashboard-shortcut">
+                  <div><span className="arena-eyebrow">SIAP BERMAIN?</span><h2>Pilih game favoritmu</h2></div>
+                  <button type="button" onClick={() => navigateToView('games')}>Lihat semua game <span aria-hidden="true">→</span></button>
+                </section>
               </div>
-            ) : (
-              <div className="student-history-list">
-                {history.map((item) => (
-                  <article className="student-history-card" key={item.code}>
-                    <div className="student-history-summary">
-                      <span className="student-history-game-icon">{item.gameType === 'territory_grid' ? 'TG' : 'SC'}</span>
-                      <div><strong>{item.title}</strong><small>{item.subject} · {item.chapter} · Guru {item.hostName}</small><small>{new Date(`${item.createdAt}Z`).toLocaleDateString('id-ID')}</small></div>
-                      <strong className="student-history-score">{item.score} poin</strong>
-                    </div>
-                    <details className="student-history-review">
-                      <summary>Lihat pembahasan ({item.answerReview.length} soal)</summary>
-                      <AnswerReviewList answers={item.answerReview} gameType={item.gameType} />
-                    </details>
+
+              <aside className="student-dashboard-rail">
+                {progressPanel}
+                {activityPanel}
+                {joinedRoom && (
+                  <section className="student-active-room-panel">
+                    <span>PERMAINAN BERLANGSUNG</span>
+                    <strong>{joinedRoom.title}</strong>
+                    <p>{joinedRoom.subject || 'Matematika'} · Kode {joinedRoom.code}</p>
+                    <button type="button" onClick={() => joinArenaWithCode(joinedRoom.code)} disabled={joining}>
+                      {joining ? 'Menghubungkan...' : 'Lanjutkan game'}
+                    </button>
+                  </section>
+                )}
+              </aside>
+            </div>
+          )}
+
+          {activeView === 'games' && (
+            <section className="student-view-page" id="student-games">
+              <header className="student-page-heading">
+                <span className="arena-eyebrow">PILIH PERMAINAN</span>
+                <h1>Game</h1>
+                <p>Pilih permainan edukasi atau masukkan kode dari gurumu untuk mulai bermain.</p>
+              </header>
+              <section className="student-games-section">
+                <div className="student-section-heading">
+                  <div><span className="arena-eyebrow">TERSEDIA UNTUKMU</span><h2>Daftar game</h2></div>
+                  <span className="games-count">2 game</span>
+                </div>
+                {gameCards}
+              </section>
+              {joinForm}
+            </section>
+          )}
+
+          {activeView === 'arenas' && (
+            <section className="student-view-page" id="student-rooms">
+              <header className="student-page-heading">
+                <span className="arena-eyebrow">BERMAIN BERSAMA TEMAN</span>
+                <h1>Arena</h1>
+                <p>Gabung ke arena aktif yang dibuat guru, atau masukkan kode arena secara langsung.</p>
+              </header>
+              {availableArenas}
+              {joinForm}
+            </section>
+          )}
+
+          {activeView === 'progress' && (
+            <section className="student-view-page" id="student-progress">
+              <header className="student-page-heading">
+                <span className="arena-eyebrow">LANGKAH KECIL, PRESTASI BESAR</span>
+                <h1>Progress belajar</h1>
+                <p>Lihat ringkasan sesi, poin, target, dan pencapaian belajarmu.</p>
+              </header>
+              <section className="student-progress-grid student-stat-grid" aria-label="Ringkasan belajarmu">
+                {progressCards.map((card) => (
+                  <article className={`student-progress-card student-stat-card is-${card.color}`} key={card.label}>
+                    <span className="student-progress-icon" aria-hidden="true">{card.icon}</span>
+                    <div><small>{card.label}</small><strong>{card.value}</strong><span>{card.detail}</span></div>
                   </article>
                 ))}
+              </section>
+              <div className="student-progress-page-grid">
+                {progressPanel}
+                {achievementsPanel}
               </div>
-            )}
-          </section>
-
-          {classLeaderboard.length > 0 && (
-            <details className="student-class-leaderboard">
-              <summary>Peringkat kelas <span>Opsional · berdasarkan poin arena selesai</span></summary>
-              <Leaderboard players={classLeaderboard.map((player) => ({ ...player, score: player.totalPoints }))} currentUserId={user.id} />
-            </details>
+              {classLeaderboard.length > 0 && (
+                <section className="student-page-panel">
+                  <h2>Peringkat kelas</h2>
+                  <Leaderboard players={classLeaderboard.map((player) => ({ ...player, score: player.totalPoints }))} currentUserId={user.id} />
+                </section>
+              )}
+            </section>
           )}
+
+          {activeView === 'history' && (
+            <section className="student-view-page" id="student-history">
+              <header className="student-page-heading">
+                <span className="arena-eyebrow">PERJALANAN BELAJARMU</span>
+                <h1>Riwayat permainan</h1>
+                <p>Lihat kembali permainan yang sudah kamu selesaikan dan pelajari pembahasannya.</p>
+              </header>
+              {historyPanel}
+            </section>
+          )}
+
           <footer className="arena-dashboard-footer">GameEdu · Belajar jadi lebih seru!</footer>
         </main>
       </div>
