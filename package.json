@@ -13,8 +13,16 @@
     "preview": "vite preview --config vite.config.js"
   },
   "dependencies": {
+    "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7",
+    "socket.io-client": "^4.8.4"
+  },
+  "overrides": {
+    "engine.io-client": {
+      "ws": "8.23.0"
+    }
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -14,7 +14,7 @@
   place-items: center;
   border-radius: 12px;
   color: #fff;
-  background: linear-gradient(145deg, #7d8df6, #576ce1);
+  background: var(--gameedu-green);
   font-size: 12px;
   font-weight: 800;
 }
@@ -69,8 +69,8 @@
   gap: 6px;
   padding: 7px 10px;
   border-radius: 20px;
-  color: #5268d6;
-  background: #edf0ff;
+  color: var(--gameedu-green-deep);
+  background: var(--gameedu-green-soft);
   font-size: 9px;
   font-weight: 750;
 }
@@ -132,13 +132,11 @@
   gap: 18px;
   margin: 0 0 22px;
   padding: 27px 30px;
-  border: 1px solid #dfe7ff;
+  border: 1px solid var(--gameedu-green-border);
   border-radius: 20px;
   color: #fff;
-  background:
-    radial-gradient(circle at 80% 30%, rgba(255, 255, 255, .17), transparent 25%),
-    linear-gradient(112deg, #526de4, #647feb 55%, #798af1);
-  box-shadow: 0 12px 24px rgba(70, 93, 197, .13);
+  background: var(--gameedu-green-deep);
+  box-shadow: 0 12px 24px rgba(23, 75, 53, .16);
   box-sizing: border-box;
 }
 
@@ -218,7 +216,7 @@
   margin-top: 14px;
   padding: 8px 10px 8px 12px;
   border-radius: 8px;
-  color: #5269dd;
+  color: var(--gameedu-green-deep);
   background: #fff;
   box-shadow: 0 5px 12px rgba(35, 49, 117, .12);
   font-size: 11px;
@@ -363,8 +361,8 @@
   flex: 0 0 auto;
   place-items: center;
   border-radius: 12px;
-  color: #526be0;
-  background: #eef1ff;
+  color: var(--gameedu-green);
+  background: var(--gameedu-green-soft);
   font-size: 16px;
   font-weight: 800;
 }
@@ -430,8 +428,8 @@
   flex: 0 0 auto;
   place-items: center;
   border-radius: 14px;
-  color: #526be0;
-  background: #e9edff;
+  color: var(--gameedu-green);
+  background: var(--gameedu-green-soft);
   font-size: 16px;
 }
 
@@ -447,7 +445,7 @@
 }
 
 .student-resume-kicker {
-  color: #6c7bd0;
+  color: var(--gameedu-green-deep);
   font-size: 9px;
   font-weight: 800;
   letter-spacing: .7px;
@@ -481,7 +479,7 @@
   border: 0;
   border-radius: 9px;
   color: #fff;
-  background: #526be0;
+  background: var(--gameedu-green);
   cursor: pointer;
   font-size: 11px;
   font-weight: 750;
@@ -489,7 +487,7 @@
 }
 
 .student-resume-button:hover:not(:disabled) {
-  background: #4059cc;
+  background: var(--gameedu-green-hover);
   transform: translateY(-1px);
 }
 
@@ -1504,10 +1502,8 @@
   padding: 28px 30px;
   border: 0;
   border-radius: 18px;
-  background:
-    radial-gradient(ellipse at 82% 45%, rgba(162, 175, 255, .2), transparent 34%),
-    linear-gradient(115deg, #4543ca 0%, #5558e6 52%, #7062ed 100%);
-  box-shadow: 0 12px 25px rgba(72, 67, 192, .17);
+  background: var(--gameedu-green-deep);
+  box-shadow: 0 12px 25px rgba(23, 75, 53, .16);
 }
 
 .student-dashboard .student-welcome::after {
@@ -1545,7 +1541,7 @@
   margin-top: 20px;
   padding: 11px 16px;
   border-radius: 24px;
-  color: #31266e;
+  color: var(--gameedu-green-deep);
   font-size: 12px;
 }
 
@@ -1570,22 +1566,22 @@
 .student-dashboard .art-tile-one {
   top: 16px;
   left: 25px;
-  color: #f9a73e;
-  background: #fff;
+  color: var(--gameedu-green-deep);
+  background: var(--gameedu-sun);
 }
 
 .student-dashboard .art-tile-two {
   top: 82px;
   left: 88px;
   color: #fff;
-  background: #f484b9;
+  background: var(--gameedu-green);
   font-size: 28px;
 }
 
 .student-dashboard .art-tile-three {
   top: 13px;
   left: 160px;
-  color: #7643d1;
+  color: var(--gameedu-green-deep);
   background: #ffe083;
   font-size: 25px;
 }
@@ -1593,14 +1589,14 @@
 .student-dashboard .art-tile-four {
   top: 96px;
   left: 12px;
-  color: #fff;
-  background: #36c5cf;
+  color: var(--gameedu-green-deep);
+  background: var(--gameedu-green-soft);
 }
 
 .student-dashboard .art-tile-five {
   top: 92px;
   left: 190px;
-  color: #6038ba;
+  color: var(--gameedu-green-deep);
   background: #fff;
   font-size: 25px;
 }
@@ -1623,7 +1619,7 @@
   width: 42px;
   height: 42px;
   border-radius: 13px;
-  background: #efebff;
+  background: var(--gameedu-green-soft);
   font-size: 19px;
 }
 

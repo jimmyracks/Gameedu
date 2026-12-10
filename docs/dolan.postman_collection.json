@@ -1,0 +1,257 @@
+{
+  "info": {
+    "_postman_id": "c0d0f09b-57ad-41b8-8d85-3164f5005d0e",
+    "name": "DOLAN / GameEdu API",
+    "description": "REST collection covering auth, teacher CRUD/reports, and student mobile endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000", "type": "string" },
+    { "key": "teacherToken", "value": "", "type": "string" },
+    { "key": "studentToken", "value": "", "type": "string" },
+    { "key": "kodeRoom", "value": "482913", "type": "string" },
+    { "key": "kuisId", "value": "1", "type": "string" },
+    { "key": "kelasId", "value": "1", "type": "string" },
+    { "key": "attemptId", "value": "1", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Teacher sign in",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"guru@gameedu.local\",\n  \"password\": \"GameEduLocal2026!\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "response": []
+    },
+    {
+      "name": "Teacher register",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Guru Baru\",\n  \"email\": \"gurubaru@sekolah.sch.id\",\n  \"password\": \"Rahasia123\",\n  \"role\": \"Guru\",\n  \"school\": \"SMP Negeri 1\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/register"
+      },
+      "response": []
+    },
+    {
+      "name": "Create smartboard pairing code",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{teacherToken}}", "type": "string" }]
+        },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"nama\": \"Smartboard Kelas 8A\"\n}" },
+        "url": "{{baseUrl}}/api/auth/pairing"
+      },
+      "response": []
+    },
+    {
+      "name": "Redeem smartboard pairing code",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"kodePairing\": \"123456\"\n}" },
+        "url": "{{baseUrl}}/api/auth/pairing/redeem"
+      },
+      "response": []
+    },
+    {
+      "name": "List teacher quizzes",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{teacherToken}}", "type": "string" }]
+        },
+        "url": "{{baseUrl}}/api/kuis"
+      },
+      "response": []
+    },
+    {
+      "name": "Create question",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{teacherToken}}", "type": "string" }]
+        },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"kuisId\": 1,\n  \"teks\": \"Berapakah hasil 8 x 7?\",\n  \"opsi\": [\n    { \"teks\": \"54\", \"kunci\": false },\n    { \"teks\": \"56\", \"kunci\": true }\n  ]\n}"
+        },
+        "url": "{{baseUrl}}/api/soal"
+      },
+      "response": []
+    },
+    {
+      "name": "Create game session",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{teacherToken}}", "type": "string" }]
+        },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"kuisId\": 1,\n  \"kelasId\": 1,\n  \"template\": \"rebut_sawah\",\n  \"mode\": \"arena\"\n}"
+        },
+        "url": "{{baseUrl}}/api/sesi"
+      },
+      "response": []
+    },
+    {
+      "name": "Class Bloom report",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{teacherToken}}", "type": "string" }]
+        },
+        "url": "{{baseUrl}}/api/laporan/kelas/{{kelasId}}"
+      },
+      "response": []
+    },
+    {
+      "name": "Student register",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nama\": \"Rara Anggraini\",\n  \"kodeKelas\": \"DEMO2026\",\n  \"nis\": \"20261040\",\n  \"tim\": \"A\"\n}"
+        },
+        "url": "{{baseUrl}}/api/mobile/daftar"
+      },
+      "response": []
+    },
+    {
+      "name": "Student sign in",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"kodeKelas\": \"KLS-7Q2\",\n  \"nis\": \"20261040\"\n}"
+        },
+        "url": "{{baseUrl}}/api/mobile/masuk"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  if (body.data && body.data.token) pm.collectionVariables.set('studentToken', body.data.token);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "Student home",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{studentToken}}", "type": "string" }]
+        },
+        "url": "{{baseUrl}}/api/mobile/beranda"
+      },
+      "response": []
+    },
+    {
+      "name": "Join game session",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{studentToken}}", "type": "string" }]
+        },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"kodeRoom\": \"{{kodeRoom}}\"\n}"
+        },
+        "url": "{{baseUrl}}/api/mobile/sesi/gabung"
+      },
+      "response": []
+    },
+    {
+      "name": "List practice quizzes",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{studentToken}}", "type": "string" }]
+        },
+        "url": "{{baseUrl}}/api/mobile/latihan"
+      },
+      "response": []
+    },
+    {
+      "name": "Start practice attempt",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{studentToken}}", "type": "string" }]
+        },
+        "url": "{{baseUrl}}/api/mobile/latihan/{{kuisId}}/mulai"
+      },
+      "response": []
+    },
+    {
+      "name": "Submit practice answer",
+      "description": "Add the agreed answer and confidence fields after the request schema is approved.",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{studentToken}}", "type": "string" }]
+        },
+        "url": "{{baseUrl}}/api/mobile/latihan/percobaan/{{attemptId}}/jawab"
+      },
+      "response": []
+    },
+    {
+      "name": "Get practice result",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{studentToken}}", "type": "string" }]
+        },
+        "url": "{{baseUrl}}/api/mobile/latihan/percobaan/{{attemptId}}/hasil"
+      },
+      "response": []
+    },
+    {
+      "name": "Weekly class leaderboard",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{studentToken}}", "type": "string" }]
+        },
+        "url": "{{baseUrl}}/api/mobile/peringkat?periode=minggu"
+      },
+      "response": []
+    }
+  ]
+}

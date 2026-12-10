@@ -1,11 +1,23 @@
-import { useEffect, useState } from 'react'
-import ArenaDashboard from '../arena/ArenaDashboard.jsx'
+import { useCallback, useEffect, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import TeacherSidebar from '../../components/sidebars/TeacherSidebar.jsx'
 import PageHeading from './components/PageHeading.jsx'
-import { QuestionsPage, QuestionForm } from './question-bank/QuestionBank.jsx'
-import { SessionsPage, SessionSetupPage } from './game-sessions/GameSessions.jsx'
-import { apiRequest } from '../../lib/api.js'
+import QuestionForm from './question-bank/QuestionForm.jsx'
+import QuestionsPage from './question-bank/QuestionsPage.jsx'
+import SessionSetupPage from './game-sessions/SessionSetupPage.jsx'
+import SessionsPage from './game-sessions/SessionsPage.jsx'
+import { isPreviewMode } from '../../services/api.js'
+import {
+  createTeacherClass,
+  createTeacherSession,
+  deleteTeacherQuestion,
+  loadTeacherPageData,
+  openTeacherSession,
+  saveTeacherQuestion,
+} from '../../services/teacherApi.js'
 import './TeacherDashboard.css'
+
+const previewMode = isPreviewMode()
 
 const pageTitles = {
   overview: 'Dashboard Guru',
@@ -31,56 +43,75 @@ const emptyQuestion = {
   explanation: '',
 }
 
-function writeTeacherHistory(route, replace = false) {
-  const currentState = window.history.state
-  const baseState = currentState && typeof currentState === 'object' ? currentState : {}
-  const method = replace ? 'replaceState' : 'pushState'
-  window.history[method](
-    { ...baseState, asalinkTeacher: route },
-    '',
-    window.location.href,
-  )
+const teacherPaths = {
+  overview: 'beranda',
+  questions: 'bank-soal',
+  sessions: 'sesi',
+  createSession: 'sesi/buat',
+  classes: 'kelas',
+  reports: 'laporan',
+  settings: 'pengaturan',
 }
-async function loadPageData(view) {
-  if (view === 'overview') {
-    const [questionData, roomData, classData, reportData] = await Promise.all([
-      apiRequest('/api/teacher/questions'),
-      apiRequest('/api/rooms'),
-      apiRequest('/api/teacher/classes'),
-      apiRequest('/api/teacher/reports'),
-    ])
-    return {
-      questions: questionData,
-      rooms: roomData.rooms,
-      classes: classData.classes,
-      reports: reportData,
-    }
+
+function teacherViewFromPath(pathname) {
+  const path = pathname.replace(/^\/guru\/?/, '')
+  if (path === 'bank-soal' || path.startsWith('soal/')) return 'questions'
+  if (path === 'sesi/buat') return 'createSession'
+  if (path.startsWith('sesi')) return 'sessions'
+  if (path === 'kelas') return 'classes'
+  if (path === 'laporan') return 'reports'
+  if (path === 'pengaturan') return 'settings'
+  return 'overview'
+}
+
+function questionEditIdFromPath(pathname) {
+  const match = pathname.match(/^\/guru\/soal\/([^/]+)\/edit\/?$/)
+  return match ? match[1] : null
+}
+
+function questionToForm(question) {
+  return {
+    subject: question.subject,
+    chapter: question.chapter,
+    questionType: question.questionType,
+    bloomLevel: question.bloomLevel,
+    difficulty: question.difficulty,
+    durationSeconds: question.durationSeconds,
+    prompt: question.prompt,
+    options: question.options.map((option) => option.text),
+    correctOption: question.correctOption,
+    explanation: question.explanation,
   }
-  if (view === 'questions') {
-    return { questions: await apiRequest('/api/teacher/questions') }
-  }
-  if (view === 'createSession') {
-    return { questions: await apiRequest('/api/teacher/questions') }
-  }
-  if (view === 'sessions') {
-    return { rooms: (await apiRequest('/api/rooms')).rooms }
-  }
-  if (view === 'classes') {
-    return { classes: (await apiRequest('/api/teacher/classes')).classes }
-  }
-  if (view === 'reports') {
-    return { reports: await apiRequest('/api/teacher/reports') }
-  }
-  return {}
+}
+
+function teacherHistoryState(state) {
+  return state?.usr?.asalinkTeacher || state?.asalinkTeacher
+}
+
+function getCurrentAcademicYear() {
+  const now = new Date()
+  const currentYear = now.getFullYear()
+  const startsThisYear = now.getMonth() >= 6
+  const startYear = startsThisYear ? currentYear : currentYear - 1
+  return `${startYear}/${startYear + 1}`
 }
 
 export default function TeacherDashboard({ user, onLogout }) {
-  const initialTeacherRoute = window.history.state?.asalinkTeacher
+  const navigate = useNavigate()
+  const { pathname, state: locationState } = useLocation()
+  const { questionId } = useParams()
+  const pathQuestionId = questionId || questionEditIdFromPath(pathname)
+  const initialTeacherRoute = locationState?.asalinkTeacher
+    || teacherHistoryState(window.history.state)
   const initialTeacherRouteIsCurrent = initialTeacherRoute?.userId === user.id
+  const initialView = initialTeacherRouteIsCurrent
+    ? initialTeacherRoute.view || 'overview'
+    : teacherViewFromPath(pathname)
   const [activeView, setActiveView] = useState(
-    initialTeacherRouteIsCurrent ? initialTeacherRoute.view || 'overview' : 'overview',
+    initialView,
   )
   const [questions, setQuestions] = useState([])
+  const [quizzes, setQuizzes] = useState([])
   const [questionSummary, setQuestionSummary] = useState({ total: 0, reviewed: 0, hots: 0 })
   const [rooms, setRooms] = useState([])
   const [classes, setClasses] = useState([])
@@ -90,56 +121,95 @@ export default function TeacherDashboard({ user, onLogout }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [questionFormOpen, setQuestionFormOpen] = useState(
-    Boolean(initialTeacherRouteIsCurrent && initialTeacherRoute.questionFormOpen),
+    Boolean(
+      (initialTeacherRouteIsCurrent && initialTeacherRoute.questionFormOpen)
+      || pathname.endsWith('/soal/tambah')
+      || pathQuestionId,
+    ),
   )
   const [editingQuestion, setEditingQuestion] = useState(null)
   const [questionForm, setQuestionForm] = useState(emptyQuestion)
   const [savingQuestion, setSavingQuestion] = useState(false)
   const [className, setClassName] = useState('')
+  const [classYear, setClassYear] = useState(getCurrentAcademicYear)
   const [savingClass, setSavingClass] = useState(false)
-  const [activeRoom, setActiveRoom] = useState(null)
   const [logoutBusy, setLogoutBusy] = useState(false)
   const [selectedGame, setSelectedGame] = useState('speed_clash')
 
+  const writeTeacherHistory = useCallback((route, replace = false) => {
+    const questionPath = route.questionFormOpen
+      ? route.questionId
+        ? `soal/${encodeURIComponent(route.questionId)}/edit`
+        : 'soal/tambah'
+      : teacherPaths[route.view] || 'beranda'
+    const path = route.roomCode
+      ? `/arena/${route.gameType === 'territory_grid' ? 'sawah' : 'speed'}/${encodeURIComponent(route.roomCode)}`
+      : `/guru/${questionPath}`
+    navigate(path, {
+      replace,
+      state: { asalinkTeacher: route, room: route.room || null },
+    })
+  }, [navigate])
+
   useEffect(() => {
-    const savedRoute = window.history.state?.asalinkTeacher
+    const savedRoute = locationState?.asalinkTeacher
+      || teacherHistoryState(window.history.state)
     if (savedRoute?.userId !== user.id) {
-      writeTeacherHistory({ view: 'overview', userId: user.id }, true)
-    } else if (savedRoute.roomCode) {
-      apiRequest(`/api/rooms/${savedRoute.roomCode}`)
-        .then(({ room }) => setActiveRoom(room))
-        .catch((requestError) => setError(requestError.message))
+      const editQuestionId = questionEditIdFromPath(pathname)
+      const view = teacherViewFromPath(pathname)
+      writeTeacherHistory({
+        view,
+        questionFormOpen: pathname.endsWith('/soal/tambah') || Boolean(editQuestionId),
+        questionId: editQuestionId,
+        userId: user.id,
+      }, true)
     }
 
     function restoreTeacherRoute(event) {
-      const route = event.state?.asalinkTeacher
-      const view = route?.userId === user.id ? route.view || 'overview' : 'overview'
+      const route = teacherHistoryState(event.state)
+      const routeIsCurrent = route?.userId === user.id
+      const currentPath = window.location.pathname
+      const editQuestionId = questionEditIdFromPath(currentPath)
+      const view = routeIsCurrent
+        ? route.view || 'overview'
+        : teacherViewFromPath(currentPath)
       setPageLoading(true)
       setError('')
       setActiveView(view)
-      setQuestionFormOpen(Boolean(route?.userId === user.id && route.questionFormOpen))
+      setQuestionFormOpen(Boolean(
+        routeIsCurrent
+          ? route.questionFormOpen
+          : currentPath.endsWith('/soal/tambah') || editQuestionId,
+      ))
+      setEditingQuestion(null)
       setRefreshKey((key) => key + 1)
-      if (route?.userId === user.id && route.roomCode) {
-        apiRequest(`/api/rooms/${route.roomCode}`)
-          .then(({ room }) => setActiveRoom(room))
-          .catch((requestError) => setError(requestError.message))
-      } else {
-        setActiveRoom(null)
-      }
     }
 
     window.addEventListener('popstate', restoreTeacherRoute)
     return () => window.removeEventListener('popstate', restoreTeacherRoute)
-  }, [user.id])
+  }, [locationState, navigate, pathname, user.id, writeTeacherHistory])
 
   useEffect(() => {
     let active = true
-    loadPageData(activeView)
+    loadTeacherPageData(activeView)
       .then((data) => {
         if (!active) return
         if (data.questions) {
           setQuestions(data.questions.questions)
           setQuestionSummary(data.questions.summary)
+          setQuizzes(data.quizzes || data.questions.quizzes || [])
+          if (questionFormOpen && pathQuestionId) {
+            const question = data.questions.questions.find((item) => item.id === pathQuestionId)
+            if (question) {
+              setEditingQuestion(question)
+              setQuestionForm(questionToForm(question))
+            } else {
+              setQuestionFormOpen(false)
+              setEditingQuestion(null)
+              setError('Soal tidak ditemukan di bank soal.')
+              navigate('/guru/bank-soal', { replace: true })
+            }
+          }
         }
         if (data.rooms) setRooms(data.rooms)
         if (data.classes) setClasses(data.classes)
@@ -153,7 +223,7 @@ export default function TeacherDashboard({ user, onLogout }) {
       })
 
     return () => { active = false }
-  }, [activeView, refreshKey, user.id])
+  }, [activeView, navigate, pathQuestionId, questionFormOpen, refreshKey, user.id])
 
   function navigateToView(view) {
     writeTeacherHistory({ view, userId: user.id })
@@ -174,33 +244,23 @@ export default function TeacherDashboard({ user, onLogout }) {
     writeTeacherHistory({
       view: activeView,
       questionFormOpen: true,
+      questionId: question?.id,
       userId: user.id,
     })
     setError('')
     setNotice('')
     setEditingQuestion(question)
-    setQuestionForm(question ? {
-      subject: question.subject,
-      chapter: question.chapter,
-      questionType: question.questionType,
-      bloomLevel: question.bloomLevel,
-      difficulty: question.difficulty,
-      durationSeconds: question.durationSeconds,
-      prompt: question.prompt,
-      options: question.options.map((option) => option.text),
-      correctOption: question.correctOption,
-      explanation: question.explanation,
-    } : { ...emptyQuestion, options: [...emptyQuestion.options] })
+    setQuestionForm(question
+      ? questionToForm(question)
+      : { ...emptyQuestion, options: [...emptyQuestion.options] })
     setQuestionFormOpen(true)
   }
 
   function closeQuestionForm() {
-    if (window.history.state?.asalinkTeacher?.questionFormOpen) {
-      window.history.back()
-      return
-    }
+    writeTeacherHistory({ view: 'questions', userId: user.id })
     setQuestionFormOpen(false)
     setEditingQuestion(null)
+    setQuestionForm({ ...emptyQuestion, options: [...emptyQuestion.options] })
   }
 
   function updateOption(index, value) {
@@ -216,18 +276,11 @@ export default function TeacherDashboard({ user, onLogout }) {
     setError('')
     setNotice('')
     try {
-      const method = editingQuestion ? 'PUT' : 'POST'
-      const endpoint = editingQuestion
-        ? `/api/teacher/questions/${editingQuestion.id}`
-        : '/api/teacher/questions'
-      await apiRequest(endpoint, {
-        method,
-        body: JSON.stringify({
-          ...questionForm,
-          durationSeconds: Number(questionForm.durationSeconds),
-          options: questionForm.options.map((text) => ({ text })),
-        }),
-      })
+      await saveTeacherQuestion({
+        ...questionForm,
+        durationSeconds: Number(questionForm.durationSeconds),
+        options: questionForm.options.map((text) => ({ text })),
+      }, editingQuestion)
       closeQuestionForm()
       setNotice(editingQuestion ? 'Soal berhasil diperbarui.' : 'Soal berhasil ditambahkan ke bank soal.')
       refreshCurrentPage()
@@ -243,7 +296,7 @@ export default function TeacherDashboard({ user, onLogout }) {
     setError('')
     setNotice('')
     try {
-      await apiRequest(`/api/teacher/questions/${question.id}`, { method: 'DELETE' })
+      await deleteTeacherQuestion(question)
       setNotice('Soal berhasil dihapus.')
       refreshCurrentPage()
     } catch (requestError) {
@@ -257,12 +310,11 @@ export default function TeacherDashboard({ user, onLogout }) {
     setError('')
     setNotice('')
     try {
-      const result = await apiRequest('/api/teacher/classes', {
-        method: 'POST',
-        body: JSON.stringify({ name: className }),
-      })
+      const result = await createTeacherClass(className, classYear)
       setClassName('')
-      setNotice(`Kelas ${result.class.name} berhasil dibuat. Bagikan kode ${result.class.classCode} kepada murid.`)
+      setNotice(previewMode
+        ? `Kelas ${result.class.name} berhasil dibuat. Bagikan kode ${result.class.classCode} kepada murid.`
+        : `Kelas berhasil dibuat. Bagikan kode ${result.kodeGabung} kepada murid.`)
       refreshCurrentPage()
     } catch (requestError) {
       setError(requestError.message)
@@ -275,12 +327,20 @@ export default function TeacherDashboard({ user, onLogout }) {
     setError('')
     setNotice('')
     try {
-      const result = await apiRequest('/api/rooms', {
-        method: 'POST',
-        body: JSON.stringify({ gameType: selectedGame, ...configuration }),
-      })
-      writeTeacherHistory({ view: activeView, roomCode: result.room.code, userId: user.id })
-      setActiveRoom(result.room)
+      const result = await createTeacherSession(configuration, selectedGame)
+      if (previewMode) {
+        writeTeacherHistory({
+          view: activeView,
+          roomCode: result.room.code,
+          gameType: result.room.gameType,
+          room: result.room,
+          userId: user.id,
+        })
+      } else {
+        navigateToView('sessions')
+        const gameLabel = selectedGame === 'territory_grid' ? 'Territory Grid' : 'Speed Clash'
+        setNotice(`Sesi draf dibuat. Buka sesi untuk menunggu murid dan memulai ${gameLabel}. Kode room: ${result.kodeRoom}.`)
+      }
     } catch (requestError) {
       setError(requestError.message)
     }
@@ -294,9 +354,14 @@ export default function TeacherDashboard({ user, onLogout }) {
   async function openSession(code) {
     setError('')
     try {
-      const result = await apiRequest(`/api/rooms/${code}`)
-      writeTeacherHistory({ view: activeView, roomCode: result.room.code, userId: user.id })
-      setActiveRoom(result.room)
+      const result = await openTeacherSession(code)
+      writeTeacherHistory({
+        view: activeView,
+        roomCode: result.room.code,
+        gameType: result.room.gameType,
+        room: result.room,
+        userId: user.id,
+      })
     } catch (requestError) {
       setError(requestError.message)
     }
@@ -331,7 +396,19 @@ export default function TeacherDashboard({ user, onLogout }) {
       return
     }
 
-    const records = [
+    const records = reports.source === 'api'
+      ? [
+          ['Jenis', 'Nama', 'Detail', 'Jumlah', 'Nilai'],
+          ...rooms.map((room) => ['Sesi', room.title, `Kode ${room.code}`, room.status, room.className]),
+          ...reports.classReports.flatMap((classItem) => classItem.report.perBloom.map((item) => [
+            'Analisis Bloom',
+            classItem.name,
+            item.bloom,
+            `${item.jumlahJawaban} jawaban`,
+            `${item.persenBenar}% benar`,
+          ])),
+        ]
+      : [
       ['Jenis', 'Nama atau kode', 'Detail', 'Jumlah', 'Nilai'],
       ...(reports.completedRooms || []).map((room) => [
         'Sesi selesai',
@@ -361,7 +438,7 @@ export default function TeacherDashboard({ user, onLogout }) {
         `${question.attempts} giliran`,
         `${question.accuracyPercent}% benar`,
       ]),
-    ]
+        ]
     const csvCell = (value) => {
       const text = String(value ?? '')
       const safeText = /^[\s]*[=+\-@]/.test(text) ? `'${text}` : text
@@ -378,26 +455,9 @@ export default function TeacherDashboard({ user, onLogout }) {
     setError('')
   }
 
-  function closeActiveRoom() {
-    if (window.history.state?.asalinkTeacher?.roomCode) {
-      window.history.back()
-      return
-    }
-    setActiveRoom(null)
-  }
-
-  if (activeRoom) {
-    return (
-      <ArenaDashboard
-        user={user}
-        onLogout={onLogout}
-        initialRoom={activeRoom}
-        onExit={closeActiveRoom}
-      />
-    )
-  }
-
-  const myRooms = rooms.filter((room) => room.ownedByMe && !room.finished)
+  const myRooms = previewMode
+    ? rooms.filter((room) => room.ownedByMe && !room.finished)
+    : rooms.filter((room) => room.status !== 'selesai')
   const recentQuestions = questions.slice(0, 4)
   const selectedNavigation = activeView === 'createSession' ? 'sessions' : activeView
 
@@ -411,9 +471,9 @@ export default function TeacherDashboard({ user, onLogout }) {
 
       <div className="teacher-content">
         <header className="teacher-topbar">
-          <div className="teacher-breadcrumb"><span>GameEdu</span><b>/</b><strong>{questionFormOpen ? pageTitles.questionForm : pageTitles[activeView]}</strong></div>
+          <div className="teacher-breadcrumb"><span>GameEdu</span><b>/</b><strong>{questionFormOpen ? editingQuestion ? 'Edit Soal' : pageTitles.questionForm : pageTitles[activeView]}</strong></div>
           <div className="teacher-topbar-actions">
-            <span className="teacher-role-pill"><span /> Guru · Pratinjau</span>
+            <span className="teacher-role-pill"><span /> Guru · {previewMode ? 'Pratinjau' : 'Terhubung'}</span>
             <button type="button" className="teacher-logout" onClick={logout} disabled={logoutBusy}>
               {logoutBusy ? 'Keluar...' : 'Keluar'}
             </button>
@@ -428,7 +488,7 @@ export default function TeacherDashboard({ user, onLogout }) {
             </div>
           )}
           {pageLoading && <div className="teacher-loading">Memuat data dashboard...</div>}
-          {questionFormOpen && (
+          {questionFormOpen && !pageLoading && (
             <QuestionForm
               inline
               form={questionForm}
@@ -448,6 +508,7 @@ export default function TeacherDashboard({ user, onLogout }) {
               activeRooms={myRooms}
               classes={classes}
               reports={reports}
+              liveApi={!previewMode}
               onNavigate={navigateToView}
               onAddQuestion={() => showQuestionForm()}
               onStartSession={openSessionSetup}
@@ -464,12 +525,15 @@ export default function TeacherDashboard({ user, onLogout }) {
             />
           )}
           {!questionFormOpen && !pageLoading && activeView === 'sessions' && (
-            <SessionsPage rooms={myRooms} onCreate={openSessionSetup} onOpen={openSession} />
+            <SessionsPage rooms={rooms} onCreate={openSessionSetup} onOpen={openSession} canOpen />
           )}
           {!questionFormOpen && !pageLoading && activeView === 'createSession' && (
             <SessionSetupPage
               questions={questions}
+              quizzes={quizzes}
+              classes={classes}
               selectedGame={selectedGame}
+              liveApi={!previewMode}
               onSelectGame={setSelectedGame}
               onCreate={startSession}
               onAddQuestion={() => showQuestionForm()}
@@ -481,6 +545,9 @@ export default function TeacherDashboard({ user, onLogout }) {
               classes={classes}
               className={className}
               setClassName={setClassName}
+              classYear={classYear}
+              setClassYear={setClassYear}
+              liveApi={!previewMode}
               saving={savingClass}
               onCreate={createClass}
             />
@@ -502,6 +569,7 @@ function OverviewPage({
   activeRooms,
   classes,
   reports,
+  liveApi,
   onNavigate,
   onAddQuestion,
   onStartSession,
@@ -537,7 +605,7 @@ function OverviewPage({
           <section className="teacher-stat-grid" aria-label="Ringkasan aktivitas mengajar">
             <StatCard label="Kelas" value={classes.length} detail="Kelas yang kamu kelola" icon="▦" tone="blue" />
             <StatCard label="Murid" value={studentCount} detail={`Terdaftar di ${classes.length} kelas`} icon="♙" tone="green" />
-            <StatCard label="Sesi aktif" value={activeRooms.length} detail="Sedang berlangsung" icon="◉" tone="orange" />
+            <StatCard label="Sesi aktif" value={activeRooms.filter((room) => room.status ? room.status === 'berlangsung' : true).length} detail="Sedang berlangsung" icon="◉" tone="orange" />
             <StatCard label="Soal siap" value={questionSummary.reviewed} detail={`Dari ${questionSummary.total} soal tersimpan`} icon="✓" tone="blue" />
           </section>
 
@@ -592,7 +660,9 @@ function OverviewPage({
             {recentResults.length === 0 ? (
               <div className="teacher-empty-inline">
                 <span className="teacher-empty-icon">▤</span>
-                <div><strong>Belum ada hasil sesi</strong><p>Ringkasan skor dan partisipasi muncul setelah permainan selesai.</p></div>
+                <div><strong>Belum ada hasil sesi</strong><p>{reports?.source === 'api'
+                  ? 'Skor sesi belum tersedia dari API. Analisis jawaban per level Bloom ada di Laporan.'
+                  : 'Ringkasan skor dan partisipasi muncul setelah permainan selesai.'}</p></div>
               </div>
             ) : (
               <div className="teacher-result-list">
@@ -611,25 +681,31 @@ function OverviewPage({
 
         <aside className="teacher-home-rail">
           <section className="teacher-notification-card">
-            <div className="teacher-rail-heading"><h2>Sesi aktif</h2><button type="button" onClick={() => onNavigate('sessions')}>Semua sesi</button></div>
+            <div className="teacher-rail-heading"><h2>{liveApi ? 'Sesi saya' : 'Sesi aktif'}</h2><button type="button" onClick={() => onNavigate('sessions')}>Semua sesi</button></div>
             {activeRooms.length > 0 ? (
               activeRooms.slice(0, 3).map((room) => (
                 <article className="teacher-active-session-card" key={room.code}>
                   <div className="teacher-active-session-heading">
                     <span className="teacher-active-session-icon">SC</span>
-                    <span><strong>{room.title}</strong><small>{room.subject} · {room.chapter}</small></span>
+                    <span><strong>{room.title}</strong><small>{room.className
+                      ? `${room.className} · ${room.quizTitle}`
+                      : `${room.subject} · ${room.chapter}`}</small></span>
                   </div>
                   <div className="teacher-active-session-meta">
-                    <span>{room.playerCount} murid</span>
-                    <span>{room.gameType === 'territory_grid'
-                      ? `Petak ${room.boardProgress}/25`
-                      : `Soal ${Math.min(room.currentQuestion + 1, room.questionCount)}/${room.questionCount}`}</span>
+                    {room.status
+                      ? <span>Status: {room.status}</span>
+                      : <>
+                          <span>{room.playerCount} murid</span>
+                          <span>{room.gameType === 'territory_grid'
+                            ? `Petak ${room.boardProgress}/25`
+                            : `Soal ${Math.min(room.currentQuestion + 1, room.questionCount)}/${room.questionCount}`}</span>
+                        </>}
                   </div>
                   <div className="teacher-active-session-actions">
                     <button type="button" className="teacher-copy-code" onClick={() => onCopyRoomCode(room.code)}>
                       Kode <strong>{room.code}</strong><span aria-hidden="true">▢</span>
                     </button>
-                    <button type="button" className="teacher-open-session" onClick={() => onOpenSession(room.code)}>Buka sesi</button>
+                    {!room.status && <button type="button" className="teacher-open-session" onClick={() => onOpenSession(room.code)}>Buka sesi</button>}
                   </div>
                 </article>
               ))
@@ -707,7 +783,16 @@ function StatCard({ label, value, detail, icon, tone }) {
   )
 }
 
-function ClassesPage({ classes, className, setClassName, saving, onCreate }) {
+function ClassesPage({
+  classes,
+  className,
+  setClassName,
+  classYear,
+  setClassYear,
+  liveApi,
+  saving,
+  onCreate,
+}) {
   return (
     <>
       <PageHeading
@@ -718,8 +803,15 @@ function ClassesPage({ classes, className, setClassName, saving, onCreate }) {
       <section className="teacher-panel teacher-class-create">
         <div><span className="teacher-eyebrow">BUAT KELAS BARU</span><h2>Mulai kelompok belajar</h2><p>Setiap kelas memiliki kode unik yang dimasukkan murid saat membuat akun.</p></div>
         <form onSubmit={onCreate}>
-          <label htmlFor="teacher-class-name">Nama kelas</label>
-          <div><input id="teacher-class-name" value={className} onChange={(event) => setClassName(event.target.value)} placeholder="Contoh: Matematika 8A" maxLength={80} required /><button className="teacher-primary-button" type="submit" disabled={saving}>{saving ? 'Menyimpan...' : '＋ Buat kelas'}</button></div>
+          <div>
+            <label htmlFor="teacher-class-name">Nama kelas
+              <input id="teacher-class-name" value={className} onChange={(event) => setClassName(event.target.value)} placeholder="Contoh: Matematika 8A" maxLength={80} required />
+            </label>
+            {liveApi && <label htmlFor="teacher-class-year">Tahun ajaran
+              <input id="teacher-class-year" value={classYear} onChange={(event) => setClassYear(event.target.value)} placeholder="Contoh: 2026/2027" maxLength={20} required />
+            </label>}
+            <button className="teacher-primary-button" type="submit" disabled={saving}>{saving ? 'Menyimpan...' : '＋ Buat kelas'}</button>
+          </div>
         </form>
       </section>
       <section className="teacher-panel">
@@ -732,10 +824,10 @@ function ClassesPage({ classes, className, setClassName, saving, onCreate }) {
               <article className="teacher-class-card" key={classItem.id}>
                 <div className="teacher-class-card-heading"><span className="teacher-class-icon">♙</span><div><h3>{classItem.name}</h3><p>{classItem.studentCount} murid bergabung</p></div><span className="teacher-class-code">KODE <b>{classItem.classCode}</b></span></div>
                 {classItem.students.length === 0 ? (
-                  <p className="teacher-no-students">Belum ada murid. Bagikan kode kelas <strong>{classItem.classCode}</strong> saat mereka mendaftar.</p>
+                  <p className="teacher-no-students">Belum ada murid. Bagikan kode kelas <strong>{classItem.classCode}</strong> saat mereka masuk.</p>
                 ) : (
                   <div className="teacher-student-list">
-                    {classItem.students.map((student) => <div key={student.id}><span className="teacher-avatar small">{student.name.slice(0, 1).toUpperCase()}</span><strong>{student.name}</strong><small>{student.email}</small></div>)}
+                    {classItem.students.map((student) => <div key={student.id}><span className="teacher-avatar small">{student.name.slice(0, 1).toUpperCase()}</span><strong>{student.name}</strong><small>{student.email || `NIS ${student.nis}`} · Tim {student.team}</small></div>)}
                   </div>
                 )}
               </article>
@@ -748,6 +840,50 @@ function ClassesPage({ classes, className, setClassName, saving, onCreate }) {
 }
 
 function ReportsPage({ reports, onExport }) {
+  if (reports?.source === 'api') {
+    return (
+      <>
+        <PageHeading
+          eyebrow="RINGKASAN AKTIVITAS"
+          title="Laporan"
+          description="Status sesi dan ketepatan jawaban per level Bloom dari API."
+        >
+          <button className="teacher-outline-button" type="button" onClick={onExport}>Ekspor CSV <span aria-hidden="true">↓</span></button>
+        </PageHeading>
+        <section className="teacher-stat-grid report-stats">
+          <StatCard label="Sesi selesai" value={reports.summary.completedSessions} detail="Status dari backend" icon="✓" tone="green" />
+          <StatCard label="Sesi aktif" value={reports.summary.activeSessions} detail="Sedang berlangsung" icon="◉" tone="blue" />
+          <StatCard label="Kelas" value={reports.classReports.length} detail="Kelas dianalisis" icon="♙" tone="orange" />
+        </section>
+        {reports.classReports.map((classItem) => (
+          <section className="teacher-panel" key={classItem.id}>
+            <div className="teacher-panel-heading">
+              <div><h2>{classItem.name}</h2><p>Kode {classItem.classCode} · {classItem.report.perBloom.reduce((sum, item) => sum + item.jumlahJawaban, 0)} jawaban tercatat</p></div>
+            </div>
+            {classItem.report.perBloom.length === 0 ? (
+              <div className="teacher-empty-state compact"><h3>Belum ada jawaban</h3><p>Analisis per level Bloom muncul setelah murid menjawab soal latihan.</p></div>
+            ) : (
+              <div className="teacher-report-class-list">
+                {classItem.report.perBloom.map((item) => (
+                  <article className="teacher-report-class" key={item.bloom}>
+                    <div><strong>{item.bloom}</strong><small>{item.jumlahJawaban} jawaban</small></div>
+                    <span>Akurasi</span>
+                    <strong>{item.persenBenar}%</strong>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        ))}
+        {reports.classReports.length === 0 && (
+          <section className="teacher-panel">
+            <div className="teacher-empty-state compact"><h3>Belum ada kelas</h3><p>Buat kelas untuk mulai mencatat hasil belajar.</p></div>
+          </section>
+        )}
+      </>
+    )
+  }
+
   const summary = reports?.summary || { completedSessions: 0, activeSessions: 0, studentsPlayed: 0 }
   const classPerformance = reports?.classPerformance || []
   const studentPerformance = reports?.studentPerformance || []

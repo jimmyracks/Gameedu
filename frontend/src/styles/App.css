@@ -1013,7 +1013,6 @@ a:focus-visible {
   font-size: 14px;
 }
 
-<<<<<<< HEAD
 .auth-page {
   --auth-green: #1d6544;
   --auth-green-deep: #174b35;
@@ -1636,19 +1635,14 @@ a:focus-visible {
   }
 }
 
-=======
->>>>>>> origin/main
 .arena-app {
-  --arena-bg: #0c0e27;
-  --arena-card: #1d214e;
-  --arena-card-soft: #252a5c;
-  --arena-purple: #5446df;
+  --arena-bg: #0c211a;
+  --arena-card: #153326;
+  --arena-card-soft: #1c4030;
   min-height: 100vh;
   padding: 18px clamp(18px, 3.2vw, 48px) 20px;
   color: #f6f6ff;
-  background:
-    radial-gradient(ellipse at 86% 4%, rgba(52, 48, 132, .2), transparent 28%),
-    var(--arena-bg);
+  background: var(--arena-bg);
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -1682,7 +1676,7 @@ a:focus-visible {
   border: 0;
   border-radius: 8px;
   color: #fff;
-  background: #5142d8;
+  background: #28774e;
 }
 
 .arena-brand .brand-mark svg {
@@ -1704,7 +1698,7 @@ a:focus-visible {
   place-items: center;
   border-radius: 9px;
   color: #fff;
-  background: #5846df;
+  background: #1d6544;
   font-size: 12px;
   font-weight: 750;
 }
@@ -1758,7 +1752,7 @@ a:focus-visible {
 
 .arena-eyebrow,
 .game-kicker {
-  color: #a4a8d7;
+  color: #a9dec1;
   font-size: 9px;
   font-weight: 750;
   letter-spacing: 1.2px;
@@ -1783,10 +1777,10 @@ a:focus-visible {
   width: 50px;
   height: 50px;
   place-items: center;
-  border: 1px solid rgba(151, 145, 255, .24);
+  border: 1px solid rgba(183, 222, 202, .24);
   border-radius: 16px;
   color: #ffb84d;
-  background: rgba(79, 68, 201, .16);
+  background: rgba(29, 101, 68, .2);
   font-size: 24px;
 }
 
@@ -1884,8 +1878,8 @@ a:focus-visible {
   padding: 9px 13px;
   border: 0;
   border-radius: 7px;
-  color: #261b17;
-  background: #ff841c;
+  color: #25372d;
+  background: var(--gameedu-sun);
   font: inherit;
   font-size: 10px;
   font-weight: 750;
@@ -1894,7 +1888,7 @@ a:focus-visible {
 }
 
 .game-launch-button:hover:not(:disabled) {
-  background: #ff9a3e;
+  background: #e9c34e;
   transform: translateY(-1px);
 }
 
@@ -2141,6 +2135,64 @@ a:focus-visible {
   letter-spacing: 1px;
 }
 
+.room-qr {
+  position: relative;
+}
+
+.room-qr summary {
+  display: grid;
+  min-height: 40px;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 6px;
+  color: #f6f6ff;
+  cursor: pointer;
+  font-size: 10px;
+  list-style: none;
+}
+
+.room-qr summary::-webkit-details-marker {
+  display: none;
+}
+
+.room-qr summary:hover {
+  background: rgba(255, 255, 255, .08);
+}
+
+.room-qr-panel {
+  position: absolute;
+  z-index: 8;
+  top: calc(100% + 8px);
+  right: 0;
+  display: grid;
+  width: min(230px, calc(100vw - 28px));
+  justify-items: center;
+  gap: 9px;
+  padding: 14px;
+  border: 1px solid #dfe5dc;
+  border-radius: 10px;
+  color: #26352f;
+  background: #fff;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .22);
+  text-align: center;
+}
+
+.room-qr-panel p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.room-qr-panel a {
+  min-height: 40px;
+  display: grid;
+  align-items: center;
+  color: #174b35;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .game-content {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(220px, 270px);
@@ -2191,6 +2243,46 @@ a:focus-visible {
   color: #61e6ca !important;
 }
 
+.answer-confirmation p {
+  margin: 8px 0 0;
+  color: inherit;
+}
+
+.answer-confirmation.is-incorrect {
+  color: #ffc078 !important;
+}
+
+.answer-written-field {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 7px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.answer-written-field input {
+  min-height: 46px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #8790c0;
+  border-radius: 7px;
+  color: #11152d;
+  background: #fff;
+}
+
+.answer-written-field input:focus-visible {
+  outline: 3px solid #f5d567;
+  outline-offset: 2px;
+}
+
+.student-loading {
+  margin: 0 0 14px;
+  color: #174b35;
+  font-size: 13px;
+  font-weight: 650;
+}
+
 .answer-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2217,7 +2309,7 @@ a:focus-visible {
 }
 
 .answer-option:disabled {
-  cursor: default;
+  cursor: not-allowed;
 }
 
 .answer-option > span {
@@ -2429,13 +2521,13 @@ a:focus-visible {
 
 .arena-primary-button {
   border-color: transparent;
-  color: #241a10;
-  background: #ff841c;
+  color: #25372d;
+  background: var(--gameedu-sun);
   font-weight: 750;
 }
 
 .arena-primary-button:hover {
-  background: #ff9b43;
+  background: #e9c34e;
 }
 
 .arena-primary-button span {
@@ -2482,6 +2574,22 @@ a:focus-visible {
 
 .arena-footer {
   margin-top: 18px;
+}
+
+.realtime-notice {
+  position: fixed;
+  z-index: 20;
+  top: 12px;
+  right: 12px;
+  max-width: min(420px, calc(100vw - 24px));
+  padding: 11px 14px;
+  border: 1px solid #e8b8b2;
+  border-radius: 7px;
+  color: #6b211a;
+  background: #fff5f2;
+  box-shadow: 0 4px 14px rgba(24, 31, 26, .16);
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 @media (min-width: 1200px) {

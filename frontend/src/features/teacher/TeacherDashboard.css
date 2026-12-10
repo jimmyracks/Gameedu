@@ -14,7 +14,7 @@
   place-items: center;
   border-radius: 50%;
   color: #fff;
-  background: linear-gradient(145deg, #7a8af1, #5367dc);
+  background: var(--gameedu-green);
   font-size: 13px;
   font-weight: 750;
 }
@@ -80,8 +80,8 @@
   gap: 7px;
   padding: 7px 10px;
   border-radius: 20px;
-  color: #5669dc;
-  background: #f0f2ff;
+  color: var(--gameedu-green-deep);
+  background: var(--gameedu-green-soft);
   font-size: 11px;
   font-weight: 700;
 }
@@ -203,10 +203,10 @@
   justify-content: center;
   gap: 8px;
   padding: 0 15px;
-  border: 1px solid #596ce5;
+  border: 1px solid var(--gameedu-green);
   border-radius: 8px;
   color: #fff;
-  background: #596ce5;
+  background: var(--gameedu-green);
   cursor: pointer;
   font: inherit;
   font-size: 11px;
@@ -215,7 +215,7 @@
 }
 
 .teacher-primary-button:hover {
-  background: #485bd3;
+  background: var(--gameedu-green-hover);
   transform: translateY(-1px);
 }
 
@@ -239,9 +239,9 @@
 }
 
 .teacher-outline-button:hover {
-  border-color: #aeb8ef;
-  color: #4f62d8;
-  background: #fafaff;
+  border-color: var(--gameedu-green);
+  color: var(--gameedu-green-deep);
+  background: var(--gameedu-green-pale);
 }
 
 .teacher-welcome-card {
@@ -254,10 +254,8 @@
   padding: 28px 36px;
   border-radius: 15px;
   color: #fff;
-  background:
-    radial-gradient(circle at 78% 55%, rgba(108, 128, 248, .42), transparent 25%),
-    linear-gradient(112deg, #5268df 0%, #6879e8 53%, #7786ee 100%);
-  box-shadow: 0 12px 24px rgba(66, 83, 194, .13);
+  background: var(--gameedu-green-deep);
+  box-shadow: 0 12px 24px rgba(23, 75, 53, .16);
   box-sizing: border-box;
 }
 
@@ -295,7 +293,7 @@
   padding: 9px 13px;
   border: 0;
   border-radius: 7px;
-  color: #4d61d7;
+  color: var(--gameedu-green-deep);
   background: #fff;
   cursor: pointer;
   font: inherit;
@@ -304,7 +302,7 @@
 }
 
 .teacher-welcome-button:hover {
-  background: #f1f3ff;
+  background: var(--gameedu-green-pale);
 }
 
 .teacher-welcome-button span {
@@ -408,7 +406,7 @@
   height: 26px;
   place-items: center;
   border-radius: 50%;
-  color: #596ce5;
+  color: var(--gameedu-green);
   background: #fff;
   font-size: 8px;
 }
@@ -422,7 +420,7 @@
   padding: 9px 12px;
   border: 1px solid rgba(255, 255, 255, .2);
   border-radius: 9px;
-  background: rgba(53, 69, 166, .4);
+  background: rgba(23, 75, 53, .4);
 }
 
 .welcome-score-card span {
@@ -455,9 +453,9 @@
   height: 25px;
   place-items: center;
   margin-left: -6px;
-  border: 2px solid #6879e8;
+  border: 2px solid var(--gameedu-green-deep);
   border-radius: 50%;
-  color: #5769dc;
+  color: var(--gameedu-green-deep);
   background: #fff0cf;
   font-size: 8px;
   font-style: normal;
@@ -475,7 +473,7 @@
 
 .welcome-avatar-stack b {
   color: #fff;
-  background: #465bd1;
+  background: var(--gameedu-green);
 }
 
 .teacher-stat-grid {
@@ -510,8 +508,8 @@
 }
 
 .teacher-stat-icon.blue {
-  color: #596ce5;
-  background: #eef0ff;
+  color: var(--gameedu-green);
+  background: var(--gameedu-green-soft);
 }
 
 .teacher-stat-icon.green {
@@ -610,13 +608,13 @@
 }
 
 .icon-purple {
-  color: #765be6;
-  background: #f1edff;
+  color: var(--gameedu-green);
+  background: var(--gameedu-green-soft);
 }
 
 .icon-blue {
-  color: #5273df;
-  background: #edf2ff;
+  color: var(--gameedu-green-deep);
+  background: var(--gameedu-green-soft);
 }
 
 .teacher-action-card > span:nth-child(2) {
@@ -650,7 +648,7 @@
 .teacher-text-button {
   padding: 3px 0;
   border: 0;
-  color: #596ce5;
+  color: var(--gameedu-green);
   background: transparent;
   cursor: pointer;
   font: inherit;
@@ -681,8 +679,8 @@
   flex: 0 0 auto;
   place-items: center;
   border-radius: 11px;
-  color: #6476e5;
-  background: #eff1ff;
+  color: var(--gameedu-green);
+  background: var(--gameedu-green-soft);
   font-size: 20px;
 }
 
@@ -1159,6 +1157,12 @@
   letter-spacing: 1.2px;
 }
 
+.teacher-session-status {
+  color: #8d98aa;
+  font-size: 9px;
+  text-align: center;
+}
+
 .teacher-session-card .teacher-outline-button {
   min-height: 33px;
   font-size: 9px;
@@ -1199,8 +1203,14 @@
 
 .teacher-class-create form > div {
   display: flex;
+  align-items: end;
   gap: 8px;
   margin-top: 6px;
+}
+
+.teacher-class-create form > div > label {
+  min-width: 0;
+  flex: 1;
 }
 
 .teacher-class-create input,
@@ -1890,10 +1900,10 @@
   align-items: center;
   justify-content: space-between;
   padding: 25px 28px;
-  border: 1px solid #e8edf5;
+  border: 1px solid var(--gameedu-green-border);
   border-radius: 20px;
-  background: linear-gradient(120deg, #fff 0%, #fff 56%, #f6f8ff 100%);
-  box-shadow: 0 8px 24px rgba(41, 58, 97, .035);
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(23, 75, 53, .05);
   box-sizing: border-box;
 }
 
@@ -1903,7 +1913,7 @@
   right: -44px;
   width: 300px;
   height: 300px;
-  border: 1px solid rgba(93, 120, 242, .1);
+  border: 1px solid rgba(29, 101, 68, .14);
   border-radius: 50%;
   content: "";
 }
@@ -1914,7 +1924,7 @@
 }
 
 .teacher-home-hero-copy .teacher-card-kicker {
-  color: #4a70e9;
+  color: var(--gameedu-green);
 }
 
 .teacher-home-hero-copy h1 {
@@ -1934,8 +1944,8 @@
   border: 0;
   border-radius: 9px;
   color: #fff;
-  background: linear-gradient(100deg, #3f6df1, #507cff);
-  box-shadow: 0 6px 14px rgba(58, 99, 232, .2);
+  background: var(--gameedu-green);
+  box-shadow: 0 6px 14px rgba(29, 101, 68, .18);
   cursor: pointer;
   font: inherit;
   font-size: 11px;
@@ -1944,7 +1954,8 @@
 }
 
 .teacher-home-cta:hover {
-  box-shadow: 0 9px 18px rgba(58, 99, 232, .26);
+  background: var(--gameedu-green-hover);
+  box-shadow: 0 9px 18px rgba(29, 101, 68, .22);
   transform: translateY(-2px);
 }
 
@@ -1954,7 +1965,7 @@
   height: 22px;
   place-items: center;
   border-radius: 50%;
-  color: #3f68e5;
+  color: var(--gameedu-green);
   background: #fff;
   font-size: 15px;
 }
@@ -1975,8 +1986,8 @@
   height: 52px;
   place-items: center;
   border-radius: 13px;
-  color: #1e3472;
-  background: #a7b6ff;
+  color: var(--gameedu-green-deep);
+  background: #b8dfbb;
   box-shadow: 0 7px 12px rgba(57, 78, 140, .08);
   font-size: 16px;
   font-weight: 800;
@@ -1986,45 +1997,45 @@
 .tile-a {
   top: 16px;
   left: 12px;
-  background: #aebaff;
+  background: var(--gameedu-green-soft);
 }
 
 .tile-star {
   top: 78px;
   left: 72px;
   color: #fff;
-  background: #396bf1;
+  background: var(--gameedu-green);
   font-size: 19px;
 }
 
 .tile-b {
   top: 17px;
   left: 138px;
-  color: #54311b;
-  background: #ffbd7d;
+  color: var(--gameedu-green-deep);
+  background: var(--gameedu-sun);
   transform: rotate(6deg);
 }
 
 .tile-c {
   top: 108px;
   left: 12px;
-  color: #fff;
-  background: #53d9c6;
+  color: var(--gameedu-green-deep);
+  background: #a7dcae;
   transform: rotate(-8deg);
 }
 
 .tile-d {
   top: 91px;
   left: 177px;
-  color: #5a294e;
-  background: #f5a8d7;
+  color: #6b211a;
+  background: #f2b29c;
   transform: rotate(7deg);
 }
 
 .tile-empty {
   top: 75px;
   left: 12px;
-  background: #e6ebf7;
+  background: #e9eee5;
   transform: rotate(-5deg);
 }
 
@@ -2037,7 +2048,7 @@
 .tile-pink {
   top: 104px;
   left: 75px;
-  background: #dfe6f5;
+  background: #f5f5ee;
   transform: rotate(5deg);
 }
 
@@ -2073,8 +2084,8 @@
 }
 
 .teacher-stat-icon.blue {
-  color: #4f64e8;
-  background: #e8edff;
+  color: var(--gameedu-green);
+  background: var(--gameedu-green-soft);
 }
 
 .teacher-stat-card > div > span {
@@ -2125,8 +2136,7 @@
 }
 
 .teacher-game-icon.blue {
-  color: #334eae;
-  background: linear-gradient(140deg, #b5c3ff, #91a7ff);
+  background: var(--gameedu-green);
 }
 
 .teacher-game-card > div {
