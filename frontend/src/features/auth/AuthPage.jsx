@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import BrandMark from '../../components/BrandMark.jsx'
 import EyeIcon from '../../components/EyeIcon.jsx'
-import { apiRequest } from '../../lib/api.js'
+import { apiRequest, isPreviewMode } from '../../services/api.js'
 
 const demoAccounts = {
   Murid: { email: 'murid@gameedu.demo', password: 'GameEdu123!' },
   Guru: { email: 'guru@gameedu.demo', password: 'GameEdu123!' },
 }
 
-export default function AuthPage({ onAuthenticated, initialError = '' }) {
+export default function AuthPage({ onAuthenticated, initialError = '', previewMode = isPreviewMode() }) {
   const [role, setRole] = useState('Murid')
   const [mode, setMode] = useState('login')
   const [email, setEmail] = useState('')
@@ -18,6 +18,7 @@ export default function AuthPage({ onAuthenticated, initialError = '' }) {
   const [noticeType, setNoticeType] = useState(initialError ? 'error' : 'success')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const isRegister = mode === 'register'
+  const isLiveStudentAuth = !previewMode && role === 'Murid'
 
   function changeMode(nextMode) {
     setMode(nextMode)
@@ -35,7 +36,7 @@ export default function AuthPage({ onAuthenticated, initialError = '' }) {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
 
-    if (isRegister && formData.get('password') !== formData.get('confirmPassword')) {
+    if (isRegister && !isLiveStudentAuth && formData.get('password') !== formData.get('confirmPassword')) {
       setNoticeType('error')
       setNotice('Konfirmasi kata sandi belum sama. Silakan periksa kembali.')
       return
@@ -43,25 +44,48 @@ export default function AuthPage({ onAuthenticated, initialError = '' }) {
 
     setIsSubmitting(true)
     setNotice('')
-    const body = {
-      email: formData.get('email'),
-      password: formData.get('password'),
-      role,
-    }
-
-    if (isRegister) {
-      body.name = formData.get('fullName')
-      body.school = role === 'Guru' ? formData.get('schoolOrClass') : ''
-      body.classCode = role === 'Murid' ? formData.get('schoolOrClass') : ''
-      body.termsAccepted = formData.get('terms') === 'on'
-    }
-
     try {
-      const { user } = await apiRequest(`/api/auth/${isRegister ? 'register' : 'login'}`, {
-        method: 'POST',
-        body: JSON.stringify(body),
-      })
+      if (isLiveStudentAuth) {
+        const result = await apiRequest(isRegister ? '/api/mobile/daftar' : '/api/mobile/masuk', {
+          method: 'POST',
+          body: JSON.stringify({
+            ...(isRegister ? { nama: formData.get('fullName') } : {}),
+            kodeKelas: formData.get('kodeKelas'),
+            nis: formData.get('nis'),
+          }),
+        })
+        onAuthenticated({
+          id: result.siswa.id,
+          name: result.siswa.nama,
+          role: 'Murid',
+          className: result.siswa.kelas,
+          team: result.siswa.tim,
+        })
+        return
+      }
+
+      const body = {
+        email: formData.get('email'),
+        password: formData.get('password'),
+        role,
+      }
       if (isRegister) {
+        body.name = formData.get('fullName')
+        body.school = role === 'Guru' ? formData.get('schoolOrClass') : ''
+        body.classCode = role === 'Murid' ? formData.get('schoolOrClass') : ''
+        body.termsAccepted = formData.get('terms') === 'on'
+      }
+
+      const result = await apiRequest(
+        `/api/auth/${isRegister ? 'register' : 'login'}`,
+        { method: 'POST', body: JSON.stringify(body) },
+      )
+      const user = result.user
+      if (isRegister) {
+        if (!previewMode && result.accessToken) {
+          onAuthenticated(user)
+          return
+        }
         setEmail(user.email)
         setPassword(body.password)
         setRole(user.role)
@@ -82,7 +106,7 @@ export default function AuthPage({ onAuthenticated, initialError = '' }) {
 
   function handleForgotPassword() {
     setNoticeType('info')
-    setNotice('Reset kata sandi belum tersedia dalam mode pratinjau frontend.')
+    setNotice('Reset kata sandi belum tersedia.')
   }
 
   function fillDemoAccount(selectedRole) {
@@ -209,20 +233,48 @@ export default function AuthPage({ onAuthenticated, initialError = '' }) {
               </label>
             )}
 
-            <label className="field">
-              <span>{role === 'Guru' ? 'Email sekolah' : 'Email'}</span>
-              <input
-                type="email"
-                name="email"
-                placeholder={role === 'Guru' ? 'nama@sekolah.sch.id' : 'nama@email.com'}
-                autoComplete="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-              />
-            </label>
+            {!previewMode && role === 'Murid' ? (
+              <>
+                <label className="field">
+                  <span>Kode kelas</span>
+                  <input
+                    type="text"
+                    name="kodeKelas"
+                    placeholder="Masukkan kode dari guru"
+                    autoComplete="off"
+                    maxLength={32}
+                    required
+                  />
+                </label>
+                <label className="field">
+                  <span>NIS</span>
+                  <input
+                    type="text"
+                    name="nis"
+                    placeholder="Masukkan NIS"
+                    autoComplete="username"
+                    inputMode="numeric"
+                    maxLength={40}
+                    required
+                  />
+                </label>
+              </>
+            ) : (
+              <label className="field">
+                <span>{role === 'Guru' ? 'Email sekolah' : 'Email'}</span>
+                <input
+                  type="email"
+                  name="email"
+                  placeholder={role === 'Guru' ? 'nama@sekolah.sch.id' : 'nama@email.com'}
+                  autoComplete="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
+                />
+              </label>
+            )}
 
-            {isRegister && (
+            {isRegister && !isLiveStudentAuth && (
               <label className="field">
                 <span>{role === 'Guru' ? 'Nama sekolah' : 'Kode kelas (opsional)'}</span>
                 <input
@@ -236,35 +288,37 @@ export default function AuthPage({ onAuthenticated, initialError = '' }) {
               </label>
             )}
 
-            <label className="field">
-              <span>Kata sandi</span>
-              <span className="password-wrap">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  name="password"
-                  placeholder={isRegister ? 'Minimal 8 karakter' : 'Masukkan kata sandi'}
-                  autoComplete={isRegister ? 'new-password' : 'current-password'}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  minLength={8}
-                  required
-                />
-                <button
-                  className="password-toggle"
-                  type="button"
-                  aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-                  aria-pressed={showPassword}
-                  onClick={() => setShowPassword((visible) => !visible)}
-                >
-                  <EyeIcon visible={showPassword} />
-                </button>
-              </span>
-              {!isRegister && (
-                <span className="field-helper">Gunakan kata sandi yang terdaftar di akunmu.</span>
-              )}
-            </label>
+            {!isLiveStudentAuth && (
+              <label className="field">
+                <span>Kata sandi</span>
+                <span className="password-wrap">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    name="password"
+                    placeholder={isRegister ? 'Minimal 8 karakter' : 'Masukkan kata sandi'}
+                    autoComplete={isRegister ? 'new-password' : 'current-password'}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    minLength={8}
+                    required
+                  />
+                  <button
+                    className="password-toggle"
+                    type="button"
+                    aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                    aria-pressed={showPassword}
+                    onClick={() => setShowPassword((visible) => !visible)}
+                  >
+                    <EyeIcon visible={showPassword} />
+                  </button>
+                </span>
+                {!isRegister && (
+                  <span className="field-helper">Gunakan kata sandi yang terdaftar di akunmu.</span>
+                )}
+              </label>
+            )}
 
-            {isRegister ? (
+            {isRegister && !isLiveStudentAuth ? (
               <label className="field">
                 <span>Konfirmasi kata sandi</span>
                 <input
@@ -276,7 +330,7 @@ export default function AuthPage({ onAuthenticated, initialError = '' }) {
                   required
                 />
               </label>
-            ) : (
+            ) : !isLiveStudentAuth && (
               <div className="form-options">
                 <label className="checkbox-label">
                   <input type="checkbox" name="remember" />
@@ -310,22 +364,24 @@ export default function AuthPage({ onAuthenticated, initialError = '' }) {
 
             {!isRegister && (
               <>
-                <div className="demo-login" aria-label="Akun demo">
-                  <span>Coba masuk dengan akun demo</span>
-                  <div>
-                    {['Murid', 'Guru'].map((demoRole) => (
-                      <button
-                        key={demoRole}
-                        className="demo-login-button"
-                        type="button"
-                        onClick={() => fillDemoAccount(demoRole)}
-                      >
-                        Isi akun {demoRole}
-                      </button>
-                    ))}
+                {previewMode && (
+                  <div className="demo-login" aria-label="Akun demo">
+                    <span>Coba masuk dengan akun demo</span>
+                    <div>
+                      {['Murid', 'Guru'].map((demoRole) => (
+                        <button
+                          key={demoRole}
+                          className="demo-login-button"
+                          type="button"
+                          onClick={() => fillDemoAccount(demoRole)}
+                        >
+                          Isi akun {demoRole}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
-                <div className="registration-shortcuts">
+                )}
+                {previewMode && <div className="registration-shortcuts">
                   <span>Belum punya akun?</span>
                   <div>
                     <button type="button" onClick={() => startRegistration('Murid')}>
@@ -344,13 +400,21 @@ export default function AuthPage({ onAuthenticated, initialError = '' }) {
                     </button>
                   </div>
                 </div>
+                }
               </>
             )}
           </form>
 
-          <p className="form-security">
-            Mode pratinjau: akun dan data demo hanya disimpan di browser ini.
-          </p>
+          {previewMode && (
+            <p className="form-security">
+              Mode pratinjau: akun dan data demo hanya disimpan di browser ini.
+            </p>
+          )}
+          {!previewMode && (
+            <p className="form-security">
+              Guru masuk dengan email. Murid masuk menggunakan kode kelas dan NIS.
+            </p>
+          )}
         </div>
 
         <p className="bottom-note">Butuh bantuan? <a href="mailto:bantuan@ruangkelas.id">Hubungi tim kami</a></p>

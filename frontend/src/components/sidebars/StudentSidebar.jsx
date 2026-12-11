@@ -1,5 +1,5 @@
 import BrandMark from '../BrandMark.jsx'
-import { studentNavigation } from './studentNavigation.js'
+import { studentNavigation } from '../../features/arena/studentNavigation.js'
 import './StudentSidebar.css'
 
 export default function StudentSidebar({ user, activeItem, onNavigate }) {

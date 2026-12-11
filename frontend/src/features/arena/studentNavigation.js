@@ -5,3 +5,7 @@ export const studentNavigation = [
   { id: 'arenas', label: 'Arena', icon: '◉' },
   { id: 'history', label: 'Riwayat', icon: '▤' },
 ]
+
+export const studentPageTitles = Object.fromEntries(
+  studentNavigation.map(({ id, label }) => [id, label]),
+)
