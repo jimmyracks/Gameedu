@@ -2,7 +2,7 @@
 
 ## Current implementation
 
-The web app is a React application built with Vite. `frontend/src/services/api.js` sends requests to `VITE_API_URL` when configured; without it, the client delegates to `frontend/src/lib/demoApi.js`, which stores preview data in `localStorage`. `frontend/src/services/teacherApi.js` maps teacher workflows to the REST contract and keeps preview requests on the local adapter. The Express API under `api/` includes teacher/mobile REST routes, JWT auth, MySQL migrations, and Speed Clash Socket.IO handlers. The migration and core teacher, student practice, and realtime flows have been verified against local XAMPP MariaDB. Teacher CRUD screens use the REST API when configured. The web client hosts and plays Speed Clash through Socket.IO; Rebut Sawah remains preview-only.
+The web app is a React application built with Vite. `frontend/src/services/api.js` sends requests to `VITE_API_URL` when configured; without it, the client delegates to `frontend/src/lib/demoApi.js`, which stores preview data in `localStorage`. `frontend/src/services/teacherApi.js` maps teacher workflows to the REST contract and keeps preview requests on the local adapter. The Express API under `api/` includes teacher/mobile REST routes, JWT auth, MySQL migrations, and Socket.IO handlers for Speed Clash and Rebut Sawah. Teacher CRUD screens use the REST API when configured. Both games can be hosted and played through Socket.IO.
 
 ```mermaid
 flowchart TD
@@ -17,7 +17,7 @@ flowchart TD
     CLIENT -->|VITE_API_URL set| API[api/src Express + Socket.IO]
     CLIENT -->|preview mode| DEMO[frontend/src/lib/demoApi.js]
     DEMO --> STORAGE[(Browser localStorage)]
-    API --> REST["Teacher/mobile REST + Speed Clash"]
+    API --> REST["Teacher/mobile REST + live games"]
     API --> DB[(MySQL)]
 ```
 
@@ -132,11 +132,11 @@ Gameedu/
   package.json                    Existing web tooling
 ```
 
-The HTTP and realtime transports share the same API process. REST handles durable reads and writes. Socket.IO handles Speed Clash events; active question state is in memory and is lost on API restart. Rebut Sawah realtime behavior is not implemented.
+The HTTP and realtime transports share the same API process. REST handles durable reads and writes. Socket.IO handles Speed Clash and Rebut Sawah events. Active session state is cached in the API process and persisted in MySQL (`sesi_state`); Rebut Sawah ownership is stored in `petak_sawah`.
 
 Keep MySQL access in the API. Do not have browser or mobile clients connect to MySQL directly. The migration and local demo seed follow the supplied ERD. API environment secrets belong in the API environment, not in the web bundle.
 
-The mobile practice endpoints use a route/controller/service/repository flow. Other teacher endpoints and the remaining mobile endpoints are still grouped in their role route modules and can be migrated incrementally. The API also includes Express startup, a MySQL pool factory, role-specific JWT middleware, a shared error envelope, schema migration, token issuance, local seed data, and Speed Clash handlers. There is no registration endpoint. Set `VITE_API_URL` to use the HTTP client; leave it blank to use browser-local preview data. Teacher session creation stores a draft, which the teacher can open to host a live Speed Clash session. Student game screens use REST for session joining and Socket.IO for live play.
+The mobile practice endpoints use a route/controller/service/repository flow. Other teacher endpoints and the remaining mobile endpoints are still grouped in their role route modules and can be migrated incrementally. The API also includes Express startup, a MySQL pool factory, role-specific JWT middleware, a shared error envelope, schema migration, teacher and student registration, token issuance, local seed data, and realtime handlers for both games. Set `VITE_API_URL` to use the HTTP client; leave it blank to use browser-local preview data. Teacher session creation stores a draft, which the teacher can open to host a live game. Student game screens use REST for session joining and Socket.IO for live play.
 
 ## Request and state flow
 
@@ -151,7 +151,7 @@ The mobile practice endpoints use a route/controller/service/repository flow. Ot
    - `TerritoryBoard.jsx`, `Leaderboard.jsx`, and `AnswerReviewList.jsx` render game-specific regions.
 7. `StudentDashboard.css` styles the student and game screens.
 
-The preview room list refreshes while the student is outside a room. In live mode, a student can join a draft session and waits for the teacher to start; Socket.IO events carry the active questions, answer results, leaderboard, and game completion. Active question state is held in API memory and does not survive an API restart. Rebut Sawah realtime is not implemented.
+The preview room list refreshes while the student is outside a room. In live mode, a student can join a draft session and waits for the teacher to start; Socket.IO events carry active questions, answer results, leaderboard updates, and game completion. Session state is persisted in MySQL so the API can reload it after a restart. Rebut Sawah also persists the board and tile owners in `petak_sawah`.
 
 ## Source layout
 

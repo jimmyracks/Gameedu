@@ -1,6 +1,6 @@
 # GameEdu API
 
-> Status: MySQL schema, teacher/mobile REST routes, JWT authentication, and Speed Clash Socket.IO handlers are implemented. The migration and core REST/realtime flows have been verified against local XAMPP MariaDB. Rebut Sawah realtime behavior is not implemented.
+> Status: MySQL schema, teacher/mobile REST routes, JWT authentication, and Socket.IO handlers for Speed Clash and Rebut Sawah are implemented. Automated tests cover API basics and territory-state helpers; they do not exercise a complete Rebut Sawah session against MySQL and Socket.IO.
 
 ## Consumers
 
@@ -73,7 +73,7 @@ All paths below are prefixed with `/api`. 🔒 means a teacher JWT is required.
 | `DELETE` | `/api/sesi/:id` | 🔒 | Delete a session |
 | `GET` | `/api/laporan/kelas/:id` | 🔒 | Get a class report grouped by Bloom level |
 
-Teacher registration is not implemented. Smartboard pairing creates and removes pairing records, but there is no code-redemption flow yet.
+Teacher registration is available through `/api/auth/register`. Students can register through `/api/mobile/daftar` or `/api/auth/register`, and smartboard pairing codes can be redeemed through `/api/auth/pairing/redeem`.
 
 ### Migration
 
@@ -146,7 +146,8 @@ Students must already exist in a teacher-managed class roster. Migration, local 
 - Teacher question, class, session, and report screens use the REST paths in this document when `VITE_API_URL` is set. New questions are stored in a ready quiz for their subject and chapter.
 - The web client creates a Speed Clash draft through REST, joins as the teacher host through Socket.IO, and sends start, reveal, and next-question events. Students join through `/api/mobile/sesi/gabung`, then join the same Socket.IO room. Students may join a draft and wait until the teacher starts it.
 - The web student dashboard reads `/api/mobile/beranda` and `/api/mobile/peringkat`; its displayed history currently contains practice attempts, not completed live-game history.
-- Rebut Sawah is unavailable in live mode because its realtime rules are not implemented. If the API restarts during a live session, its in-memory question state is lost; create a new session to continue.
+- Rebut Sawah is available in live mode. Each correct answer claims the selected tile and adds its value to the student's score; an incorrect answer marks the tile neutral. The turn advances to the next student, and the game ends when all 25 tiles are filled.
+- Active session state is persisted in `sesi_state`, and Rebut Sawah tile ownership is persisted in `petak_sawah`. Rejoining a room reloads the saved state after an API restart.
 
 ### Phone and CORS testing
 
@@ -164,10 +165,10 @@ Students must already exist in a teacher-managed class roster. Migration, local 
 - [x] Migration file and runner are present.
 - [x] Local demo seed command provisions teacher, class, student, quiz, and question records.
 - [x] Run migrations and smoke-test database-backed routes against local XAMPP MariaDB.
-- [x] Align student Speed Clash gameplay with the implemented REST and Socket.IO contracts.
-- [x] Connect the teacher web host controls to Speed Clash Socket.IO events.
-- [ ] Implement teacher registration, student registration, and pairing-code redemption if required.
-- [ ] Implement Rebut Sawah realtime rules.
+- [x] Align student Speed Clash and Rebut Sawah gameplay with the implemented REST and Socket.IO contracts.
+- [x] Connect the teacher web host controls to Speed Clash and Rebut Sawah Socket.IO events.
+- [x] Implement teacher registration, student registration, and pairing-code redemption.
+- [x] Implement Rebut Sawah realtime rules.
 - [x] Shared response envelope: `{ "data": ..., "pesan": "..." }`
 - [x] CORS allow-list configurable via `WEB_ORIGINS` and covered by a LAN-origin test
 - [x] Postman requests in `docs/dolan.postman_collection.json`

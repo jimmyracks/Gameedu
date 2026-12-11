@@ -1,6 +1,6 @@
 # GameEdu
 
-The web app is a React/Vite client with a browser-local preview and a live API mode. `api/` contains the Express, MySQL, JWT, and Socket.IO service. Teacher data screens use the REST API, and Speed Clash can be hosted and played through Socket.IO. Rebut Sawah realtime, account registration, and pairing-code redemption are not implemented.
+The web app is a React/Vite client with a browser-local preview and a live API mode. `api/` contains the Express, MySQL, JWT, and Socket.IO service. Teacher data screens use the REST API, and both Speed Clash and Rebut Sawah can be hosted and played through Socket.IO. Teacher/student registration and smartboard pairing-code redemption are implemented.
 
 ## Run locally
 
@@ -44,7 +44,7 @@ npm run dev
 
 Open the Vite URL shown in the terminal. Leave `VITE_API_URL` empty and use the demo account buttons for browser-local preview. Set `VITE_API_URL=http://localhost:3000` to use the live API. Teachers sign in with the seeded email and password; students use their class code and NIS. Students must already be on a teacher-managed class roster.
 
-In live mode, teachers create a Speed Clash draft, open it from the session list, share its code or QR, then start the game after students join. Students can join a draft and wait for the teacher to start. Active question state is held in API memory, so an API restart ends the live state. Territory Grid is preview-only.
+In live mode, teachers create a Speed Clash or Rebut Sawah draft, open it from the session list, share its code or QR, then start the game after students join. Students can join a draft and wait for the teacher to start. Active session state, answers, scores, and Rebut Sawah tile ownership are stored in MySQL and restored when the room is joined again after an API restart.
 
 To try API requests, import `docs/dolan.postman_collection.json` into Postman. Student login uses the seeded class code and NIS; teacher login uses the seeded email and password.
 
@@ -52,6 +52,7 @@ To try API requests, import `docs/dolan.postman_collection.json` into Postman. S
 
 - See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the application flow, API/data boundary, and source folder map.
 - API endpoints, setup notes, and event limitations are documented in `docs/API.md` and `docs/EVENTS.md`; the Postman collection is `docs/dolan.postman_collection.json`.
+- The editable database diagram is [docs/ERD-DOLAN.drawio](docs/ERD-DOLAN.drawio); it reflects both SQL migrations.
 - `frontend/src/layouts/` and `frontend/src/pages/` define the Guru (`/guru/...`) and Arena (`/arena/...`) route groups. The existing feature coordinators still render the current pages.
 - `frontend/src/theme/tokens.js` is the source for shared team colors; keep those values aligned with the mobile app and `docs/API.md`.
 - `frontend/src/features/arena/` contains the student dashboard and shared live-game screen used by students and teachers.

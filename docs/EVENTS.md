@@ -29,9 +29,9 @@
 
 - `question:show` never includes the stored answer text for an `isian` question; those questions have an empty `opsi` array.
 - Students may join a draft session and wait in the room while the teacher prepares it.
-- A host may start only a `speed_clash` session. Starting `rebut_sawah` returns status `501` until its rules are implemented.
-- Points are currently 100 for each correct answer.
-- `game:start` keeps the active question index in process memory. A restart during an active game does not restore that index, although submitted answers remain in MySQL.
+- A host may start either a `speed_clash` or `rebut_sawah` session.
+- Speed Clash awards 100 points for each correct answer. Rebut Sawah awards the value of the claimed tile for a correct answer; an incorrect answer makes the selected tile neutral.
+- Active session state is persisted in MySQL (`sesi_state`). Rebut Sawah board state is persisted in `petak_sawah`.
 
 ## Territory Grid (Rebut Sawah) events
 
@@ -41,12 +41,20 @@
 | `sawah:skip` | Smartboard → server | Guru host | `{}` (or via `question:next` on `rebut_sawah`) |
 | `sawah:update` | Server → room members | Server | `{ "board": [], "petak": [], "currentPlayerId": "...", "timGiliran": "A", "filledCount": 1, "finished": false }` |
 
+### Rebut Sawah behavior
+
+- The game uses a 5 × 5 board. Students take turns selecting an empty tile and answering the active question.
+- A correct answer assigns the tile to the student and their team, and adds the tile's value to their score. An incorrect answer marks the tile neutral.
+- The turn and question advance after each answer. The host can skip a stalled turn with `sawah:skip`.
+- The game ends when all 25 tiles are claimed or neutral. The final board and leaderboard are emitted before `game:end`.
+- Session state and tile ownership are stored in MySQL and are reloaded when a room is joined again after an API restart.
+
 ## Security and persistence rules
 
 - Never include the answer key in `question:show`. Reveal it only after the host sends `answer:reveal`.
 - The server loads the correct answer, validates submissions, calculates points, and persists results; never trust a client-supplied correctness value or score.
-- Verify room membership and role for every event. A database unique key prevents a student from submitting more than one answer per session question.
+- Verify room membership, role, and current turn for every event. Speed Clash prevents duplicate answers for the same student and question; Rebut Sawah validates the active turn and selected tile.
 - Store game results before emitting `game:end`.
 - The mobile app uses the authenticated handshake token rather than sending the token again in `room:join`; notify the mobile team of this detail.
 
-The web preview continues using its preview adapter. In live mode, the teacher dashboard opens draft sessions as the host and controls start, reveal, and next-question events. Students join through the mobile REST endpoint and then join the Socket.IO room. Rebut Sawah is not supported by these handlers.
+The web preview continues using its preview adapter. In live mode, the teacher dashboard opens draft sessions as the host and controls the game. Students join through the mobile REST endpoint and then join the Socket.IO room. Rebut Sawah uses `sawah:pick` for student turns and `sawah:skip` for host-controlled skips.
